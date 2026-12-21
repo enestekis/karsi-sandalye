@@ -2,7 +2,7 @@
 <html lang="tr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Karşı Sandalye</title>
 <meta name="description" content="Kütüphanede yalnız çalışma. Okulundan biriyle anonim olarak aynı masaya otur.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23262b61'/><circle cx='16' cy='16' r='9' fill='%23ffd66b'/></svg>">
@@ -116,7 +116,20 @@ fieldset { border: 0; padding: 0; min-width: 0; }
 @media (max-width: 800px) {
   #giris { grid-template-columns: 1fr; }
   form.kagit { transform: none; padding: 1.15rem; }
-  .masa { border-radius: 20px; }
+  .masa { border-radius: 20px; min-height: 480px; }
+}
+@media (max-width: 520px) {
+  header { padding-block: .8rem; }
+  #kimlik { font-size: .95rem; }
+  main { padding-inline: .6rem; padding-bottom: max(1rem, env(safe-area-inset-bottom)); }
+  .sandalye { width: 130px; height: 24px; }
+  .masa { padding: 1.1rem .85rem; }
+  .tanitim p { margin-top: .75rem; font-size: 1.0625rem; }
+  #oturum { gap: 1rem; }
+  .kisi { padding: .85rem 1rem; }
+  #sinyaller { display: grid; grid-template-columns: 1fr 1fr; }
+  #oturum .dugme { padding-inline: .6rem; min-height: 46px; }
+  #calisma-alani [data-oy], #mola-alani [data-oy] { width: 100%; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before { transition: none !important; animation: none !important; } }
 </style>
@@ -160,7 +173,7 @@ fieldset { border: 0; padding: 0; min-width: 0; }
       <div class="lamba"><i></i></div>
       <h2>Karşına biri oturunca lamba yanacak</h2>
       <p id="bekleme-bilgi"></p>
-      <p>Çalışmaya başlayabilirsin. Bu sekmeyi açık bırakman yeterli.</p>
+      <p id="bekleme-not">Çalışmaya başlayabilirsin. Bu sekmeyi açık bırakman yeterli.</p>
       <button class="baglanti" data-ayril>Vazgeç</button>
     </section>
 
@@ -223,25 +236,45 @@ for (const [ad, [etiket]] of Object.entries(SINYAL)) {
   $("sinyaller").append(b);
 }
 
-let anahtar = sessionStorage.getItem("anahtar"), durum = null, bitis = 0, sira = 0, mesajIzi = "";
+// Telefon sekmeyi kapatabilir; orada anahtar kalıcı tutulur ki masaya dönülebilsin.
+// Bilgisayarda her sekme ayrı kişi olarak kalır.
+const telefon = matchMedia("(pointer: coarse)").matches;
+const depo = telefon ? localStorage : sessionStorage;
+let anahtar = depo.getItem("anahtar"), durum = null, bitis = 0, sira = 0, cizilen = 0, yolda = 0, mesajIzi = "", ekranKilidi = null;
 
 async function iste(yol, veri = {}) {
   const no = ++sira;
-  let r;
+  let r, g;
+  yolda++;
   try {
-    r = await fetch("/api/" + yol, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...veri, anahtar }) });
+    r = await fetch("/api/" + yol, { method: "POST", signal: AbortSignal.timeout(12000), headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...veri, anahtar }) });
+    g = await r.json();
   } catch { $("baglanti-yok").hidden = false; throw new Error("Sunucuya ulaşılamadı. Bağlantını kontrol edip yeniden dene."); }
+  finally { yolda--; }
   $("baglanti-yok").hidden = true;
-  const g = await r.json();
-  if (r.status === 401) { anahtar = null; sessionStorage.removeItem("anahtar"); ciz({ durum: "disarida" }); }
+  if (r.status === 401) { anahtar = null; depo.removeItem("anahtar"); ciz({ durum: "disarida" }); }
   if (!r.ok) throw new Error(g.hata);
-  if (g.anahtar) sessionStorage.setItem("anahtar", anahtar = g.anahtar);
-  if (no === sira) ciz(g);      // geciken eski yanıtlar ekranı geri almasın
+  if (g.anahtar) depo.setItem("anahtar", anahtar = g.anahtar);
+  if (no > cizilen) { cizilen = no; ciz(g); }   // geciken eski yanıtlar ekranı geri almasın
 }
 const eylem = (yol, veri) => iste(yol, veri).catch(() => anahtar && iste("durum").catch(() => {}));
 
+// Beklerken telefon ekranı kapanırsa eşleşme gelmez; eşleşene kadar açık tut
+async function ekraniAyarla() {
+  const gerek = telefon && durum?.durum === "bekliyor" && document.visibilityState === "visible";
+  if (gerek && !ekranKilidi && navigator.wakeLock) {
+    ekranKilidi = "isteniyor";
+    ekranKilidi = await navigator.wakeLock.request("screen").catch(() => null);
+    if (!ekranKilidi) return;                    // izin yok ya da pil tasarrufu açık
+    ekranKilidi.addEventListener("release", () => { ekranKilidi = null; });
+    ekraniAyarla();                              // istek sürerken durum değişmiş olabilir
+  } else if (!gerek && ekranKilidi?.release) ekranKilidi.release();
+}
+
 function ciz(g) {
+  if (telefon && durum?.durum === "bekliyor" && g.durum === "masada") navigator.vibrate?.(150);
   durum = g;
+  ekraniAyarla();
   const masada = g.durum === "masada", canli = masada && (g.evre === "calisma" || g.evre === "mola");
   $("giris").hidden = g.durum !== "disarida";
   $("bekleme").hidden = g.durum !== "bekliyor";
@@ -263,7 +296,7 @@ function ciz(g) {
 }
 
 function oturumCiz(g) {
-  bitis = performance.now() + g.kalan * 1000;
+  bitis = Date.now() + g.kalan * 1000;
   const e = g.es, mola = g.evre === "mola";
   yaz("es-rumuz", e.rumuz);
   yaz("es-ders", g.ortak_ders ? `seninle aynı derse çalışıyor: ${e.ders}` : `${e.ders} çalışıyor`);
@@ -292,20 +325,25 @@ function oturumCiz(g) {
 
 function tikla() {
   if ($("oturum").hidden) { document.title = durum?.durum === "bekliyor" ? "Bekleniyor | Karşı Sandalye" : "Karşı Sandalye"; return; }
-  const sn = Math.max(0, Math.ceil((bitis - performance.now()) / 1000 * durum.hiz));
+  const sn = Math.max(0, Math.ceil((bitis - Date.now()) / 1000 * durum.hiz));
   const t = `${String(Math.floor(sn / 60)).padStart(2, "0")}:${String(sn % 60).padStart(2, "0")}`;
   yaz("sayac", t);
   document.title = `${t} ${durum.evre === "mola" ? "Mola" : "Çalışma"}`;
 }
 setInterval(tikla, 250);
-setInterval(() => anahtar && durum?.durum !== "disarida" && iste("durum").catch(() => {}), 1500);
+const esitle = () => anahtar && durum?.durum !== "disarida" && !yolda && iste("durum").catch(() => {});
+setInterval(esitle, 1500);
+// Kilit açılınca, uygulamaya dönünce ya da internet gelince beklemeden eşitle
+document.addEventListener("visibilitychange", () => { ekraniAyarla(); if (document.visibilityState === "visible") esitle(); });
+addEventListener("pageshow", esitle);
+addEventListener("online", esitle);
 
 async function otur() {
   const f = new FormData($("form"));
   $("form-hata").hidden = true;
   try {
     await iste("otur", { okul: f.get("okul"), ders: f.get("ders"), hedef: f.get("hedef"), dakika: +f.get("dakika"), tarz: f.get("tarz"), onay: f.has("onay") });
-    sessionStorage.setItem("form", JSON.stringify(Object.fromEntries(f)));
+    depo.setItem("form", JSON.stringify(Object.fromEntries(f)));
     scrollTo(0, 0);
   } catch (h) {
     ciz({ durum: "disarida" });
@@ -324,10 +362,11 @@ document.querySelectorAll("[data-ayril]").forEach(b => b.onclick = () => eylem("
 $("bildir").onclick = () => eylem("ayril", { bildir: true });
 
 // Sayfa yenilenince form ve masa geri gelsin
-for (const [ad, deger] of Object.entries(JSON.parse(sessionStorage.getItem("form") || "{}"))) {
+for (const [ad, deger] of Object.entries(JSON.parse(depo.getItem("form") || "{}"))) {
   const alan = $("form").elements[ad];
   if (alan.type === "checkbox") alan.checked = true; else alan.value = deger;
 }
+if (telefon) yaz("bekleme-not", "Eşleşene kadar bu sayfada kal. Eşleştikten sonra telefonunu kilitleyebilirsin, sayaç işlemeye devam eder.");
 ciz({ durum: "disarida" });
 if (anahtar) iste("durum").catch(() => {});
 </script>

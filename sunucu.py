@@ -22,7 +22,8 @@ SURELER = (25, 50, 90)
 MOLA_DK = 10
 BEKLEYEN_ZAMAN_ASIMI = 90   # arka plandaki sekmeler dakikada bir sorabiliyor
 UNUTMA_SURESI = 3 * 3600
-BOSTA_UNUTMA = 600         # masada olmayan ve 10 dakikadır görünmeyen silinir
+BOSTA_UNUTMA = 600         # masadan kalkmış ve 10 dakikadır görünmeyen silinir
+BEKLEYEN_UNUTMA = 3600     # telefonu kilitlenen, dönünce beklemeye devam edebilsin
 EN_COK_KISI = 5000
 MESAJ_ARASI = 0.7           # saniye
 SINYALLER = {"devam", "zor", "az", "bitti"}
@@ -136,7 +137,7 @@ def kalk(k):
 def supur():
     simdi = time.time()
     for anahtar, k in list(kisiler.items()):
-        if simdi - k["gorulme"] > (UNUTMA_SURESI if k["durum"] == "masada" else BOSTA_UNUTMA):
+        if simdi - k["gorulme"] > {"masada": UNUTMA_SURESI, "bekliyor": BEKLEYEN_UNUTMA}.get(k["durum"], BOSTA_UNUTMA):
             kalk(k)
             del kisiler[anahtar]
 
