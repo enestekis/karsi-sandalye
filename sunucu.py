@@ -33,9 +33,6 @@ SIFATLAR = ["Uykusuz", "Sakin", "Dalgın", "İnatçı", "Meraklı", "Kahveli", "
             "Azimli", "Gözlüklü", "Telaşsız", "Düşünceli", "Gececi"]
 HAYVANLAR = ["Baykuş", "Kirpi", "Tilki", "Kaplumbağa", "Karga", "Sincap", "Vaşak",
              "Leylek", "Su Samuru", "Porsuk", "Kedi", "Martı"]
-ISARETLER = ["masaya ters çevrilmiş bir defter", "kalemi kulağının arkasına takmak",
-             "elinde kapağı açık bir kalem", "defterin üstüne konmuş bir silgi",
-             "elinde ikiye katlanmış boş bir kâğıt"]
 
 kilit = threading.RLock()
 kisiler = {}   # anahtar -> kişi
@@ -114,7 +111,7 @@ def eslestir(k):
         k["rumuz"] = rumuz_uret(a["rumuz"])
     m = {"kisiler": [a, k], "dakika": min(a["dakika"], k["dakika"]), "tur": 0,
          "sohbet": a["tarz"] == k["tarz"] == "sohbet", "mesajlar": [], "sinyaller": {},
-         "oylar": {o: set() for o in OYLAR}, "isaret": random.choice(ISARETLER)}
+         "oylar": {o: set() for o in OYLAR}, "ipuclari": {}, "bildirildi": False}
     calismaya_gec(m)
     for x in (a, k):
         x.update(durum="masada", masa=m)
@@ -194,6 +191,8 @@ def oy(veri, k):
     m = masa_al(k, *(("calisma",) if ad == "mola" else ("mola",)))
     kume = m["oylar"][ad]
     kume.symmetric_difference_update({k["id"]}) if len(kume) < 2 else None
+    if ad == "tanis" and k["id"] not in kume:
+        m["ipuclari"].pop(k["id"], None)      # istek geri alındı
     if len(kume) == 2:
         if ad == "mola":
             molaya_gec(m)
@@ -213,9 +212,21 @@ def mesaj(veri, k):
         m["mesajlar"] = (m["mesajlar"] + [{"kim": k["id"], "metin": metin}])[-100:]
 
 
+def ipucu(veri, k):
+    """Kişinin kendini tarif ettiği ipucu; karşı taraf ancak o da tanışmak isterse görür."""
+    m = masa_al(k, "mola")
+    if k["id"] not in m["oylar"]["tanis"]:
+        raise Hata("Önce tanışmak istediğini belirt.")
+    metin = temiz(veri, "metin", 120)
+    if not metin:
+        raise Hata("İpucunu yaz ya da önerilerden birini seç.")
+    m["ipuclari"][k["id"]] = metin
+
+
 def ayril(veri, k):
     if k["masa"] and veri.get("bildir") is True:
         k["engelli"].add(es(k)["id"])
+        k["masa"]["bildirildi"] = True
     kalk(k)
 
 
@@ -234,7 +245,7 @@ def gorunum(k):
         e = es(k)
         s = m["sinyaller"]
         o = m["oylar"]
-        tanis = len(o["tanis"]) == 2
+        tanis = len(o["tanis"]) == 2 and not m["bildirildi"]
         g.update(evre=m["evre"], kalan=max(0, m["bitis"] - time.time()), hiz=hiz, dakika=m["dakika"],
                  tur=m["tur"], sohbet=m["sohbet"], ortak_ders=k["ders_key"] == e["ders_key"],
                  es={"rumuz": e["rumuz"], "ders": e["ders"], "hedef": e["hedef"],
@@ -245,11 +256,12 @@ def gorunum(k):
                      "tur": k["id"] in o["tur"], "es_tur": e["id"] in o["tur"],
                      # Karşı tarafın tanışma isteği yalnızca karşılıklıysa görünür
                      "tanis": k["id"] in o["tanis"]},
-                 isaret=m["isaret"] if tanis else None)
+                 tanisma=tanis, ipucum=m["ipuclari"].get(k["id"]),
+                 es_ipucu=m["ipuclari"].get(e["id"]) if tanis else None)
     return g
 
 
-EYLEMLER = {"/api/sinyal": sinyal, "/api/oy": oy, "/api/mesaj": mesaj, "/api/ayril": ayril,
+EYLEMLER = {"/api/sinyal": sinyal, "/api/oy": oy, "/api/mesaj": mesaj, "/api/ipucu": ipucu, "/api/ayril": ayril,
             "/api/durum": lambda veri, k: None}
 
 

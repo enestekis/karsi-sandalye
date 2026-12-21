@@ -117,7 +117,15 @@ fieldset { border: 0; padding: 0; min-width: 0; }
 #mesajlar li.ben { justify-self: end; background: var(--murekkep); color: var(--kagit); border-radius: 10px 10px 2px 10px; }
 #yaz { display: flex; gap: .5rem; margin-top: .75rem; }
 #yaz input { flex: 1; min-width: 0; padding: .55rem .75rem; border: 2px solid #8f94bd; border-radius: 8px; background: #fff; }
-#bulusma { margin-top: 1rem; padding: .9rem 1rem; background: var(--isik); border-radius: 8px; }
+#ipucu { margin-top: 1rem; padding-top: 1rem; border-top: 2px solid #dfe3fa; }
+#ipucu label { font-weight: 700; }
+.satir { display: flex; gap: .5rem; margin-top: .4rem; }
+.satir input { flex: 1; min-width: 0; padding: .55rem .75rem; border: 2px solid #8f94bd; border-radius: 8px; background: #fff; }
+#oneriler { display: flex; flex-wrap: wrap; gap: .4rem; margin: .6rem 0; }
+#oneriler button { padding: .45rem .75rem; border: 0; border-radius: 20px; background: #dfe3fa; text-align: left; line-height: 1.25; cursor: pointer; }
+#oneriler button:hover { background: #cbd1f5; }
+#son-bulusma { padding: .9rem 1rem; background: var(--isik); color: var(--murekkep); border-radius: 8px; overflow-wrap: anywhere; }
+#bulusma { overflow-wrap: anywhere; margin-top: 1rem; padding: .9rem 1rem; background: var(--isik); border-radius: 8px; }
 .cikis { display: flex; gap: 1.5rem; justify-content: center; padding-top: .8rem; flex-wrap: wrap; }
 #baglanti-yok { position: fixed; inset: auto 1rem 1rem; margin: auto; width: fit-content; background: var(--kagit); color: var(--uyari); padding: .7rem 1rem; border-radius: 8px; font-weight: 700; }
 
@@ -210,13 +218,20 @@ fieldset { border: 0; padding: 0; min-width: 0; }
             <button class="dugme" data-oy="tur" id="oy-tur"></button>
             <button class="dugme sade" data-oy="tanis" id="oy-tanis"></button></div>
           <p class="not" id="tanis-not">Tanışma isteğini karşındaki yalnızca o da isterse öğrenir.</p>
-          <p id="bulusma" hidden></p>
+          <p id="bulusma" aria-live="polite" hidden></p>
+          <form id="ipucu" hidden>
+            <label for="ipucu-metin">Seni nasıl tanısın?</label>
+            <div class="satir"><input id="ipucu-metin" maxlength="120" autocomplete="off" placeholder="Kendi ipucunu yaz"><button class="dugme">Kaydet</button></div>
+            <div id="oneriler" role="group" aria-label="İpucu önerileri"></div>
+            <p class="not" id="ipucu-durum" aria-live="polite"></p>
+          </form>
         </div>
       </div>
     </section>
 
     <section id="son" hidden>
       <h2 id="son-baslik"></h2><p id="son-bilgi"></p>
+      <p id="son-bulusma" hidden></p>
       <button class="dugme" id="yeniden">Yeni birini bekle</button>
       <button class="baglanti" data-ayril>Başa dön</button>
     </section>
@@ -370,9 +385,31 @@ function ciz(g) {
   else if (masada) {
     yaz("son-baslik", g.evre === "ayrildi" ? "Karşındaki masadan kalktı" : "Mola bitti, masa boşaldı");
     yaz("son-bilgi", g.tur ? `Birlikte ${g.tur} tur çalıştınız.` : "Aynı ders ve hedefle yeni birini bekleyebilirsin.");
+    $("son-bulusma").hidden = !g.tanisma;
+    if (g.tanisma) yaz("son-bulusma", bulusmaMetni(g));
   }
   tikla();
 }
+
+const ONERILER = ["Elimde ters tuttuğum bir defter var", "Kalemimi kulağımın arkasına taktım", "Elimde kapağı açık bir kalem var",
+  "Elimde bir silgi tutuyorum", "Elimde ikiye katlanmış boş bir kâğıt var", "Çantam sağ omzumda", "Kulaklığım boynumda",
+  "Elimde bir su şişesi var", "Kitabımı göğsüme yasladım", "Kolumda bir lastik toka var"];
+let kayitliIpucu = "", ipucuHata = "";
+const bulusmaMetni = g => "İkiniz de tanışmak istediniz. Kütüphanenin danışma masasında buluşun. "
+  + (g.es_ipucu ? `Karşındakinin ipucu: ${g.es_ipucu}` : "Karşındaki henüz ipucu yazmadı.");
+$("oneriler").append(...ONERILER.sort(() => Math.random() - .5).slice(0, 4).map(metin => {
+  const b = document.createElement("button");
+  b.type = "button"; b.textContent = metin;
+  b.onclick = () => { $("ipucu-metin").value = metin; ipucuKaydet(); };
+  return b;
+}));
+async function ipucuKaydet() {
+  ipucuHata = "";
+  try { await iste("ipucu", { metin: $("ipucu-metin").value }); }
+  catch (h) { ipucuHata = h.message; yaz("ipucu-durum", ipucuHata); }
+}
+$("ipucu").onsubmit = e => { e.preventDefault(); ipucuKaydet(); };
+$("ipucu-metin").oninput = () => { ipucuHata = ""; };
 
 function oturumCiz(g) {
   bitis = Date.now() + g.kalan * 1000;
@@ -389,11 +426,15 @@ function oturumCiz(g) {
   yaz("mola-bilgi", g.sohbet ? "Mola sohbeti açık. Kim olduğunu söylemek zorunda değilsin." : "Bu masa sessiz. Kalk, su iç, biraz yürü.");
   $("sohbet").hidden = !g.sohbet;
   yaz("oy-tur", g.oy.tur ? "Karşındaki bekleniyor, geri al" : g.oy.es_tur ? "Bir tur daha: o hazır" : "Bir tur daha çalış");
-  $("oy-tanis").hidden = $("tanis-not").hidden = !!g.isaret;
+  $("oy-tanis").hidden = $("tanis-not").hidden = g.tanisma;
   yaz("oy-tanis", g.oy.tanis ? "Tanışma isteğini geri al" : "Tanışmak isterim");
   $("oy-tanis").setAttribute("aria-pressed", g.oy.tanis);
-  $("bulusma").hidden = !g.isaret;
-  if (g.isaret) yaz("bulusma", `İkiniz de tanışmak istediniz. Kütüphanenin danışma masasında buluşun. Birbirinizi tanıma işareti: ${g.isaret}.`);
+  $("ipucu").hidden = !g.oy.tanis;
+  if ((g.ipucum || "") !== kayitliIpucu) $("ipucu-metin").value = kayitliIpucu = g.ipucum || "";
+  yaz("ipucu-durum", ipucuHata || (!g.ipucum ? "Adını ya da numaranı yazman gerekmez."
+    : g.tanisma ? "İpucun karşındakine gösteriliyor. Değiştirip yeniden kaydedebilirsin." : "İpucun hazır. Karşındaki yalnızca o da tanışmak isterse görecek."));
+  $("bulusma").hidden = !g.tanisma;
+  if (g.tanisma) yaz("bulusma", bulusmaMetni(g));
   const iz = JSON.stringify(g.mesajlar);
   if (iz !== mesajIzi) {
     mesajIzi = iz;
