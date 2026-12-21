@@ -64,10 +64,18 @@ h2 { font: 600 clamp(1.6rem, 3.6vw, 2.3rem)/1.15 var(--baslik); text-wrap: balan
 #giris { display: grid; grid-template-columns: 1fr minmax(0, 430px); gap: clamp(1.5rem, 5vw, 4rem); align-items: center; }
 .tanitim p { margin-top: 1.25rem; max-width: 38ch; font-size: 1.15rem; color: #e2e5ff; }
 form.kagit { padding: 1.5rem; display: grid; gap: 1.05rem; transform: rotate(.6deg); }
-.alan > span, legend { display: block; font-weight: 700; margin-bottom: .25rem; padding: 0; }
+.alan > span, .alan > label > span, legend { display: block; font-weight: 700; margin-bottom: .25rem; padding: 0; }
 .alan input { width: 100%; padding: .55rem 0; border: 0; border-bottom: 2px solid var(--murekkep); background: none; border-radius: 0; }
 .alan input::placeholder { color: #6a6f98; }
 .alan small { color: var(--soluk); }
+#okul-alani { position: relative; scroll-margin-top: 4.5rem; }
+#okullar { position: absolute; z-index: 5; inset: 100% 0 auto; margin: 4px 0 0; padding: .3rem; list-style: none; max-height: 290px; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+  background: #fff; border: 2px solid var(--murekkep); border-radius: 8px; box-shadow: 0 10px 24px #1a1d4559; }
+#okullar li { display: flex; justify-content: space-between; gap: .75rem; align-items: center; min-height: 46px; padding: .4rem .65rem; border-radius: 5px; line-height: 1.25; cursor: pointer; }
+#okullar li small { flex: none; }
+#okullar li.secili { background: var(--murekkep); color: var(--kagit); }
+#okullar li.secili small { color: inherit; }
+#okullar li.bos { cursor: default; color: var(--soluk); }
 fieldset { border: 0; padding: 0; min-width: 0; }
 .secenek { display: flex; gap: .5rem; }
 .secenek label { flex: 1; position: relative; }
@@ -124,6 +132,7 @@ fieldset { border: 0; padding: 0; min-width: 0; }
   main { padding-inline: .6rem; padding-bottom: max(1rem, env(safe-area-inset-bottom)); }
   .sandalye { width: 130px; height: 24px; }
   .masa { padding: 1.1rem .85rem; }
+  #okullar { max-height: 240px; }
   .tanitim p { margin-top: .75rem; font-size: 1.0625rem; }
   #oturum { gap: 1rem; }
   .kisi { padding: .85rem 1rem; }
@@ -148,11 +157,14 @@ fieldset { border: 0; padding: 0; min-width: 0; }
         <p>Çalışırken mesajlaşma yok. Sohbet molada, o da ikiniz isterseniz.</p>
       </div>
       <form class="kagit" id="form">
-        <label class="alan"><span>Okulun</span>
-          <input name="okul" list="okullar" maxlength="80" required autocomplete="off" placeholder="Listeden seç veya yaz"></label>
-        <datalist id="okullar"></datalist>
+        <div class="alan" id="okul-alani">
+          <label for="okul"><span>Okulun</span></label>
+          <input id="okul" name="okul" maxlength="80" required autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Adını ya da kısaltmasını yaz"
+            role="combobox" aria-expanded="false" aria-controls="okullar" aria-autocomplete="list">
+          <ul id="okullar" role="listbox" aria-label="Okullar" hidden></ul>
+        </div>
         <label class="alan"><span>Ders</span>
-          <input name="ders" maxlength="40" required autocomplete="off" placeholder="Örneğin Fizik 1"></label>
+          <input name="ders" spellcheck="false" maxlength="40" required autocomplete="off" placeholder="Örneğin Fizik 1"></label>
         <label class="alan"><span>Bugünkü hedefin</span>
           <input name="hedef" maxlength="90" autocomplete="off" placeholder="3. ünitenin sorularını bitirmek">
           <small>Boş bırakabilirsin. Karşındaki bunu görür.</small></label>
@@ -220,11 +232,78 @@ fieldset { border: 0; padding: 0; min-width: 0; }
 <script>
 const $ = id => document.getElementById(id);
 const yaz = (id, metin) => { if ($(id).textContent !== metin) $(id).textContent = metin; };
-fetch("/universiteler.json").then(r => r.json()).then(liste => $("okullar").append(...liste.map(o => {
-  const s = new Option("", o.ad);
-  s.label = o.kisa ? `${o.kisa}, ${o.tur}` : o.tur;
-  return s;
-}))).catch(() => {});   // liste gelmezse okul adı elle yazılabilir
+// Okul seçimi. Hazır <datalist> iPhone'da liste olarak açılmadığı için kendi listemiz.
+const sade = m => m.replace(/[İI]/g, "i").toLowerCase().replace(/[ıçğöşüâîû]/g, h => "icgosuaiu"["ıçğöşüâîû".indexOf(h)])
+  .replace(/[^a-z0-9]+/g, " ").trim();
+let okullar = [], secili = -1;
+fetch("/universiteler.json").then(r => r.json()).then(l => {
+  okullar = l.map(o => ({ ...o, ara: sade(o.ad), kisaAra: sade(o.kisa || "") }));
+  if (document.activeElement === $("okul")) listeAc();
+}).catch(() => {});   // liste gelmezse okul adı elle yazılabilir
+
+function okulBul(metin) {
+  const q = sade(metin), sozcukler = q.split(" ");
+  if (!q) return okullar;
+  const puan = o => o.kisaAra === q ? 0 : o.ara.startsWith(q) || o.kisaAra.startsWith(q) ? 1
+    : sozcukler.every(s => (" " + o.ara).includes(" " + s)) ? 2 : o.ara.includes(q) ? 3 : 9;
+  return okullar.map(o => [puan(o), o]).filter(([p]) => p < 9).sort((a, b) => a[0] - b[0]).map(([, o]) => o);
+}
+function listeAc(hepsi) {
+  if (!okullar.length) return;
+  const bulunan = okulBul(hepsi ? "" : $("okul").value);
+  secili = -1;
+  $("okullar").replaceChildren(...bulunan.map((o, i) => {
+    const li = document.createElement("li"), tur = document.createElement("small");
+    li.id = "okul-" + i; li.setAttribute("role", "option"); li.setAttribute("aria-selected", "false");
+    li.append(o.ad, tur); tur.textContent = o.kisa || o.tur; li.dataset.ad = o.ad;
+    return li;
+  }));
+  if (!bulunan.length) {
+    const li = document.createElement("li");
+    li.className = "bos"; li.textContent = "Listede yok. Yazdığın adla devam edebilirsin.";
+    $("okullar").append(li);
+  }
+  $("okullar").hidden = false; $("okullar").scrollTop = 0;
+  $("okul").setAttribute("aria-expanded", "true"); $("okul").removeAttribute("aria-activedescendant");
+}
+function listeKapat() {
+  $("okullar").hidden = true;
+  $("okul").setAttribute("aria-expanded", "false"); $("okul").removeAttribute("aria-activedescendant");
+}
+function okulSec(ad) {
+  $("okul").value = ad; listeKapat();
+  if (matchMedia("(pointer: coarse)").matches) $("okul").blur();     // klavye kapansın
+}
+// Okul zaten seçiliyse tıklayınca tüm liste gelsin ki değiştirilebilsin
+const okulAcilis = () => {
+  if (!$("okullar").hidden) return;
+  listeAc(okullar.some(o => o.ad === $("okul").value));
+  if (matchMedia("(pointer: coarse)").matches) $("okul-alani").scrollIntoView({ block: "start", behavior: "smooth" });
+};
+$("okul").addEventListener("focus", okulAcilis);
+$("okul").addEventListener("click", okulAcilis);
+$("okul").addEventListener("input", () => listeAc());
+$("okul").addEventListener("keydown", e => {
+  const acik = !$("okullar").hidden, satirlar = $("okullar").querySelectorAll("[role=option]");
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+    e.preventDefault();
+    if (!acik) return listeAc();
+    if (!satirlar.length) return;
+    satirlar[secili]?.classList.remove("secili"); satirlar[secili]?.setAttribute("aria-selected", "false");
+    secili = e.key === "ArrowDown" ? (secili + 1) % satirlar.length : (secili <= 0 ? satirlar.length : secili) - 1;
+    satirlar[secili].classList.add("secili"); satirlar[secili].setAttribute("aria-selected", "true");
+    satirlar[secili].scrollIntoView({ block: "nearest" });
+    $("okul").setAttribute("aria-activedescendant", satirlar[secili].id);
+  } else if (e.key === "Enter" && acik) {
+    e.preventDefault();
+    const satir = satirlar[secili] || ($("okul").value.trim() && satirlar[0]);
+    if (satir) okulSec(satir.dataset.ad); else listeKapat();
+  } else if (e.key === "Escape" || e.key === "Tab") listeKapat();
+});
+$("okullar").addEventListener("mousedown", e => e.preventDefault());  // odak yazı alanında kalsın
+$("okullar").addEventListener("click", e => { const li = e.target.closest("[data-ad]"); if (li) okulSec(li.dataset.ad); });
+document.addEventListener("pointerdown", e => { if (!$("okul-alani").contains(e.target)) listeKapat(); });
+$("okul-alani").addEventListener("focusout", e => { if (e.relatedTarget && !$("okul-alani").contains(e.relatedTarget)) listeKapat(); });
 
 const SINYAL = {
   devam: ["Odaktayım", "Odaklanmış çalışıyor"], zor: ["Zorlanıyorum", "Zorlanıyor ama masada"],
