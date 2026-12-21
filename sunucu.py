@@ -29,6 +29,7 @@ OKUL_DOSYASI = Path(__file__).with_name("universiteler.json")
 SURELER = (25, 50, 90)
 MOLA_DK = 10
 BEKLEYEN_ZAMAN_ASIMI = 90   # arka plandaki sekmeler dakikada bir sorabiliyor
+OKUL_ONCELIGI = 15          # saniye; başka okula geçmeden önce kendi okulundan birini bekle
 SILME_SURESI = 600          # işi biten her veri en geç bu kadar sonra silinir
 SUPURME_ARASI = 15
 EN_COK_BAGLANTI = 200
@@ -158,11 +159,20 @@ def calismaya_gec(m):
     m["oylar"]["tur"].clear()
 
 
+def deneme_mi(okul_key):
+    """Yayın kontrolü için kullanılan okul; gerçek öğrencilerle eşleşmez, sayılmaz."""
+    return okul_key.replace(" ", "").startswith("yayinkontrol")
+
+
 def eslestir(k):
     adaylar = [a for a in kisiler.values()
                if a is not k and a["durum"] == "bekliyor" and aktif_mi(a)
-               and a["okul_key"] == k["okul_key"]
+               and deneme_mi(a["okul_key"]) == deneme_mi(k["okul_key"])
                and a["id"] not in k["engelli"] and k["id"] not in a["engelli"]]
+    ayni_okul = [a for a in adaylar if a["okul_key"] == k["okul_key"]]
+    # Başka okul yalnızca iki taraf da istediyse ve biri bir süredir bekliyorsa
+    adaylar = ayni_okul or [a for a in adaylar if a["baska"] and k["baska"]
+                            and time.time() - min(a["bekleme"], k["bekleme"]) >= OKUL_ONCELIGI]
     if not adaylar:
         return
     # Önce aynı ders, sonra aynı tarz, sonra yakın süre, sonra en uzun bekleyen
@@ -172,7 +182,8 @@ def eslestir(k):
         k["rumuz"] = rumuz_uret(a["rumuz"])
     m = {"kisiler": [a, k], "dakika": min(a["dakika"], k["dakika"]), "tur": 0,
          "sohbet": a["tarz"] == k["tarz"] == "sohbet", "mesajlar": [], "sinyaller": {},
-         "oylar": {o: set() for o in OYLAR}, "ipuclari": {}, "bildirildi": False}
+         "oylar": {o: set() for o in OYLAR}, "ipuclari": {}, "bildirildi": False,
+         "baska_okul": not ayni_okul}
     calismaya_gec(m)
     for x in (a, k):
         x.update(durum="masada", masa=m)
@@ -187,7 +198,7 @@ def masayi_say(okul_key):
 
     Sayı bellekte dursa sunucu uyuyunca kaybolurdu. Satırda okul, kişi ya da saat yoktur.
     """
-    if okul_key.replace(" ", "").startswith("yayinkontrol"):
+    if deneme_mi(okul_key):
         print("DENEME-MASASI (sayilmaz)", flush=True)
         return
     gun = time.strftime("%Y-%m-%d", time.gmtime(time.time() + 3 * 3600))      # Türkiye saati
@@ -207,7 +218,7 @@ def rumuz_uret(haric=None):
 def kalk(k):
     if k["masa"]:
         kapat(k["masa"], "ayrildi")
-    for alan in ("okul", "okul_key", "ders", "ders_key", "hedef", "dakika", "tarz", "rumuz", "son_mesaj"):
+    for alan in ("okul", "okul_key", "ders", "ders_key", "hedef", "dakika", "tarz", "baska", "rumuz", "son_mesaj"):
         k.pop(alan, None)
     k.update(durum="disarida", masa=None)
 
@@ -280,6 +291,8 @@ def otur(veri, k):
         raise Hata("Okulunun adını yaz.")
     if not sade(ders):
         raise Hata("Hangi derse çalıştığını yaz.")
+    if sade(okul) not in OKUL_ADLARI:
+        iletisimsiz(okul)                 # başka okuldan eşleşen kişi bunu görür
     hedef = iletisimsiz(temiz(veri, "hedef", 90))
     iletisimsiz(ders)
     if secim(veri, "dakika", SURELER) is None or secim(veri, "tarz", ("sessiz", "sohbet")) is None:
@@ -294,7 +307,7 @@ def otur(veri, k):
         kisiler[k["anahtar"]] = k
     kalk(k)
     k.update(okul=okul, okul_key=sade(okul), ders=ders, ders_key=sade(ders),
-             hedef=hedef, dakika=veri["dakika"], tarz=veri["tarz"],
+             hedef=hedef, dakika=veri["dakika"], tarz=veri["tarz"], baska=veri.get("baska") is True,
              rumuz=rumuz_uret(), durum="bekliyor", bekleme=time.time(), gorulme=time.time())
     eslestir(k)
     return dict(gorunum(k), anahtar=k["anahtar"])
@@ -322,6 +335,8 @@ def oy(veri, k):
     if ad is None:
         raise Hata("Bilinmeyen seçim.")
     m = masa_al(k, *(("calisma",) if ad == "mola" else ("mola",)))
+    if ad == "tanis" and m["baska_okul"]:
+        raise Hata("Farklı okullardasınız, buluşma bu masada kapalı.")
     kume = m["oylar"][ad]
     kume.symmetric_difference_update({k["id"]}) if len(kume) < 2 else None
     if ad == "tanis" and k["id"] not in kume:
@@ -379,7 +394,7 @@ def gorunum(k):
         m = k["masa"]
     g = {"durum": k["durum"], "rumuz": k.get("rumuz"), "okul": k.get("okul"),
          "ders": k.get("ders"), "hedef": k.get("hedef"),
-         "sure": k.get("dakika"), "tarz": k.get("tarz")}
+         "sure": k.get("dakika"), "tarz": k.get("tarz"), "baska": k.get("baska", False)}
     if k["durum"] == "bekliyor":
         g["okulda"] = sum(1 for x in kisiler.values() if x is not k and x["durum"] == "masada"
                           and x["okul_key"] == k["okul_key"] and x["masa"]["evre"] in ("calisma", "mola"))
@@ -390,9 +405,9 @@ def gorunum(k):
         s = m["sinyaller"]
         o = m["oylar"]
         tanis = len(o["tanis"]) == 2 and not m["bildirildi"]
-        g.update(evre=m["evre"], kalan=max(0, m["bitis"] - time.time()), hiz=hiz, dakika=m["dakika"],
+        g.update(baska_okul=m["baska_okul"], evre=m["evre"], kalan=max(0, m["bitis"] - time.time()), hiz=hiz, dakika=m["dakika"],
                  tur=m["tur"], sohbet=m["sohbet"], ortak_ders=acik and k["ders_key"] == e["ders_key"],
-                 es={"rumuz": e["rumuz"], "ders": e["ders"], "hedef": e["hedef"],
+                 es={"rumuz": e["rumuz"], "okul": e["okul"] if m["baska_okul"] else None, "ders": e["ders"], "hedef": e["hedef"],
                      "ekranda": aktif_mi(e), "sinyal": s.get(e["id"], {}).get("ad")} if acik else None,
                  benim_sinyal=s.get(k["id"], {}).get("ad"),
                  mesajlar=[{"ben": x["kim"] == k["id"], "metin": x["metin"]} for x in m["mesajlar"]],

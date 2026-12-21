@@ -185,6 +185,8 @@ footer ul { padding-left: 1.2rem; display: grid; gap: .4rem; }
         <fieldset><legend>Molada</legend><div class="secenek">
           <label><input type="radio" name="tarz" value="sohbet" checked><span>Sohbet olur</span></label>
           <label><input type="radio" name="tarz" value="sessiz"><span>Sessiz kalayım</span></label></div></fieldset>
+        <label class="onay"><input type="checkbox" name="baska"><span>Okulumda çalışan yoksa başka okuldan biriyle eşleştir.
+          <span class="not">Karşındaki okulunun adını görür.</span></span></label>
         <label class="onay"><input type="checkbox" name="onay" required><span>Kütüphanedeyim ve 18 yaşından büyüğüm.</span></label>
         <p class="hata" id="form-hata" role="alert" hidden></p>
         <button class="dugme">Masaya otur</button>
@@ -387,7 +389,7 @@ function ciz(g) {
   if (g.ders && !$("form").elements.ders.value) {      // sayfa yenilendiyse formu masadan doldur
     const f = $("form").elements;
     f.okul.value = g.okul; f.ders.value = g.ders; f.hedef.value = g.hedef; f.onay.checked = true;
-    f.dakika.value = g.sure; f.tarz.value = g.tarz;
+    f.dakika.value = g.sure; f.tarz.value = g.tarz; f.baska.checked = g.baska;
   }
   ekraniAyarla();
   const masada = g.durum === "masada", canli = masada && (g.evre === "calisma" || g.evre === "mola");
@@ -401,7 +403,8 @@ function ciz(g) {
   $("benim").classList.toggle("dolu", g.durum !== "disarida");
   yaz("kimlik", g.durum === "disarida" ? "" : `Rumuzun ${g.rumuz}`);
   if (g.durum === "bekliyor")
-    yaz("bekleme-bilgi", g.okulda ? `${g.okul}: şu an ${g.okulda} kişi eşleşmiş çalışıyor.` : `${g.okul}: şu an başka çalışan yok. İlk oturan sensin.`);
+    yaz("bekleme-bilgi", (g.okulda ? `${g.okul}: şu an ${g.okulda} kişi eşleşmiş çalışıyor.` : `${g.okul}: şu an başka çalışan yok. İlk oturan sensin.`)
+      + (g.baska ? " Kimse gelmezse başka okullara da bakıyoruz." : ""));
   if (canli) oturumCiz(g);
   else if (masada) {
     yaz("son-baslik", g.evre === "ayrildi" ? "Karşındaki masadan kalktı" : "Mola bitti, masa boşaldı");
@@ -436,7 +439,7 @@ function oturumCiz(g) {
   bitis = Date.now() + g.kalan * 1000;
   const e = g.es, mola = g.evre === "mola";
   yaz("es-rumuz", e.rumuz);
-  yaz("es-ders", g.ortak_ders ? `seninle aynı derse çalışıyor: ${e.ders}` : `${e.ders} çalışıyor`);
+  yaz("es-ders", (g.baska_okul ? `${e.okul} öğrencisi, ` : "") + (g.ortak_ders ? `seninle aynı derse çalışıyor: ${e.ders}` : `${e.ders} çalışıyor`));
   yaz("es-hedef", e.hedef ? `Hedefi: ${e.hedef}` : "Hedef yazmadı.");
   yaz("es-durum", !e.ekranda ? "Ekranı kapalı, muhtemelen çalışıyor" : !mola && e.sinyal ? SINYAL[e.sinyal][1] : "Masada");
   yaz("evre", mola ? "Mola" : `${g.dakika} dakikalık çalışma`);
@@ -447,7 +450,7 @@ function oturumCiz(g) {
   yaz("mola-bilgi", g.sohbet ? "Mola sohbeti açık. Kim olduğunu söylemek zorunda değilsin." : "Bu masa sessiz. Kalk, su iç, biraz yürü.");
   $("sohbet").hidden = !g.sohbet;
   yaz("oy-tur", g.oy.tur ? "Karşındaki bekleniyor, geri al" : g.oy.es_tur ? "Bir tur daha: o hazır" : "Bir tur daha çalış");
-  $("oy-tanis").hidden = $("tanis-not").hidden = g.tanisma;
+  $("oy-tanis").hidden = $("tanis-not").hidden = g.tanisma || g.baska_okul;   // farklı okulda buluşma yok
   yaz("oy-tanis", g.oy.tanis ? "Tanışma isteğini geri al" : "Tanışmak isterim");
   $("oy-tanis").setAttribute("aria-pressed", g.oy.tanis);
   $("ipucu").hidden = !g.oy.tanis;
@@ -495,7 +498,7 @@ async function otur() {
   const f = new FormData($("form"));
   $("form-hata").hidden = true;
   try {
-    await iste("otur", { okul: f.get("okul"), ders: f.get("ders"), hedef: f.get("hedef"), dakika: +f.get("dakika"), tarz: f.get("tarz"), onay: f.has("onay") });
+    await iste("otur", { okul: f.get("okul"), ders: f.get("ders"), hedef: f.get("hedef"), dakika: +f.get("dakika"), tarz: f.get("tarz"), baska: f.has("baska"), onay: f.has("onay") });
     scrollTo(0, 0);
   } catch (h) {
     ciz({ durum: "disarida" });
