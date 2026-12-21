@@ -213,7 +213,8 @@ fieldset { border: 0; padding: 0; min-width: 0; }
         <div id="mola-alani">
           <p id="mola-bilgi"></p>
           <div id="sohbet"><ul id="mesajlar" aria-live="polite"></ul>
-            <form id="yaz"><input maxlength="300" autocomplete="off" aria-label="Mesajın" placeholder="Mesaj yaz"><button class="dugme">Gönder</button></form></div>
+            <form id="yaz"><input maxlength="300" autocomplete="off" aria-label="Mesajın" placeholder="Mesaj yaz"><button class="dugme">Gönder</button></form>
+            <p class="hata" id="sohbet-hata" role="alert" hidden></p></div>
           <div class="dizi">
             <button class="dugme" data-oy="tur" id="oy-tur"></button>
             <button class="dugme sade" data-oy="tanis" id="oy-tanis"></button></div>
@@ -431,7 +432,7 @@ function oturumCiz(g) {
   $("oy-tanis").setAttribute("aria-pressed", g.oy.tanis);
   $("ipucu").hidden = !g.oy.tanis;
   if ((g.ipucum || "") !== kayitliIpucu) $("ipucu-metin").value = kayitliIpucu = g.ipucum || "";
-  yaz("ipucu-durum", ipucuHata || (!g.ipucum ? "Adını ya da numaranı yazman gerekmez."
+  yaz("ipucu-durum", ipucuHata || (!g.ipucum ? "Telefon numarası ve kullanıcı adı yazılamaz."
     : g.tanisma ? "İpucun karşındakine gösteriliyor. Değiştirip yeniden kaydedebilirsin." : "İpucun hazır. Karşındaki yalnızca o da tanışmak isterse görecek."));
   $("bulusma").hidden = !g.tanisma;
   if (g.tanisma) yaz("bulusma", bulusmaMetni(g));
@@ -475,8 +476,10 @@ $("yeniden").onclick = otur;
 $("yaz").onsubmit = e => {
   e.preventDefault();
   const i = e.target.querySelector("input"), metin = i.value.trim();
-  if (metin) iste("mesaj", { metin }).then(() => { i.value = ""; }).catch(() => {});
+  if (metin) iste("mesaj", { metin }).then(() => { i.value = ""; $("sohbet-hata").hidden = true; })
+    .catch(h => { yaz("sohbet-hata", h.message); $("sohbet-hata").hidden = false; });
 };
+$("yaz").querySelector("input").oninput = () => { $("sohbet-hata").hidden = true; };
 document.querySelectorAll("[data-oy]").forEach(b => b.onclick = () => eylem("oy", { ad: b.dataset.oy }));
 document.querySelectorAll("[data-ayril]").forEach(b => b.onclick = () => eylem("ayril"));
 $("bildir").onclick = () => eylem("ayril", { bildir: true });

@@ -10,9 +10,11 @@ import argparse
 import json
 import os
 import random
+import re
 import secrets
 import threading
 import time
+import unicodedata
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -67,6 +69,42 @@ def temiz(veri, alan, sinir):
 
 class Hata(Exception):
     pass
+
+
+SAYI_SOZLERI = set("sifir bir iki uc dort bes alti yedi sekiz dokuz on yirmi otuz kirk elli "
+                   "altmis yetmis seksen doksan yuz".split())
+PLATFORM = re.compile(r"\b(instagram\w*|insta(m|n|dan|da|ya|yi|si)?|ig|snapchat\w*|snap(im|ten|chatim)?|telegram\w*|"
+                      r"whatsapp\w*|whatsap\w*|wp|discord\w*|tiktok\w*|facebook\w*|twitter\w*|linkedin\w*|"
+                      r"gmail|hotmail|numaram|nickim|kullanici ad\w*)\b")
+ADRES = re.compile(r"@\s*\w|https?:|www\.|\b(t|wa)\.me\b|\w\.(com|net|org|gg|edu|tr)\b", re.I)
+HESAP = re.compile(r"\w_|_\w|[^\W\d_]{2,}\d{2,}|[^\W\d_]{2,}\.[^\W\d_]{2,}")
+
+
+def iletisim_var(metin, siki=False):
+    """Telefon numarası, sosyal medya ya da adres içeriyor mu?
+
+    siki: kullanıcı adına benzeyen sözcükleri de (ali_34, ali.veli) yakalar.
+    """
+    metin = "".join(c for c in unicodedata.normalize("NFKC", metin) if unicodedata.category(c) != "Cf")
+    if ADRES.search(metin) or PLATFORM.search(sade(metin)) or (siki and HESAP.search(metin)):
+        return True
+    if re.search(r"\d{7}", metin):
+        return True
+    # Araları boşluk, nokta ya da çizgiyle açılmış numara: 0532 123 45 67
+    if any(sum(c.isdigit() for c in p) >= 9 for p in re.findall(r"\d[\d\s.()/+*-]*", metin)):
+        return True
+    art_arda = 0                          # "beş yüz otuz iki bir iki üç ..."
+    for sozcuk in sade(metin).split():
+        art_arda = art_arda + 1 if sozcuk in SAYI_SOZLERI or sozcuk.isdigit() else 0
+        if art_arda >= 7:
+            return True
+    return False
+
+
+def iletisimsiz(metin, siki=False):
+    if iletisim_var(metin, siki):
+        raise Hata("Telefon numarası, kullanıcı adı ya da bağlantı yazılamıyor. Bunu çıkarıp yeniden dene.")
+    return metin
 
 
 def aktif_mi(k):
@@ -148,6 +186,8 @@ def otur(veri, k):
         raise Hata("Okulunun adını yaz.")
     if not sade(ders):
         raise Hata("Hangi derse çalıştığını yaz.")
+    hedef = iletisimsiz(temiz(veri, "hedef", 90))
+    iletisimsiz(ders)
     if veri.get("dakika") not in SURELER or veri.get("tarz") not in ("sessiz", "sohbet"):
         raise Hata("Süre ve mola tercihini seç.")
     if veri.get("onay") is not True:
@@ -161,7 +201,7 @@ def otur(veri, k):
         kisiler[k["anahtar"]] = k
     kalk(k)
     k.update(okul=okul, okul_key=sade(okul), ders=ders, ders_key=sade(ders),
-             hedef=temiz(veri, "hedef", 90), dakika=veri["dakika"], tarz=veri["tarz"],
+             hedef=hedef, dakika=veri["dakika"], tarz=veri["tarz"],
              rumuz=rumuz_uret(), durum="bekliyor", bekleme=time.time(), gorulme=time.time())
     eslestir(k)
     return dict(gorunum(k), anahtar=k["anahtar"])
@@ -204,7 +244,16 @@ def mesaj(veri, k):
     m = masa_al(k, "mola")
     if not m["sohbet"]:
         raise Hata("Bu masa sessiz, sohbet kapalı.")
-    metin = temiz(veri, "metin", 300)
+    metin = iletisimsiz(temiz(veri, "metin", 300))
+    # Numarayı parça parça göndermeyi de yakala: "0532", "123", "4567"
+    parcalar = [metin]
+    yalniz_sayi = re.compile(r"[\d\s.()/+*-]+").fullmatch
+    for x in reversed([x["metin"] for x in m["mesajlar"] if x["kim"] == k["id"]]):
+        if not (yalniz_sayi(metin) and yalniz_sayi(x)):
+            break
+        parcalar.insert(0, x)
+    if len(parcalar) > 1:
+        iletisimsiz(" ".join(parcalar))
     if metin and time.time() - k.get("son_mesaj", 0) < MESAJ_ARASI:
         raise Hata("Çok hızlı yazıyorsun.")
     if metin:
@@ -220,7 +269,7 @@ def ipucu(veri, k):
     metin = temiz(veri, "metin", 120)
     if not metin:
         raise Hata("İpucunu yaz ya da önerilerden birini seç.")
-    m["ipuclari"][k["id"]] = metin
+    m["ipuclari"][k["id"]] = iletisimsiz(metin, siki=True)
 
 
 def ayril(veri, k):
