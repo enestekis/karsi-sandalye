@@ -1,0 +1,328 @@
+"""Karşı Sandalye - anonim kütüphane çalışma arkadaşı.
+
+Çalıştır:  python sunucu.py          (yalnızca bu bilgisayar)
+           python sunucu.py --ag     (aynı Wi-Fi'daki telefonlar da girebilir)
+           python sunucu.py --hiz 60 (deneme: 25 dakika 25 saniyede geçer)
+
+Her şey bellekte durur; sunucu kapanınca silinir.
+"""
+import argparse
+import json
+import os
+import random
+import secrets
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+SAYFA = Path(__file__).with_name("index.html")
+OKUL_DOSYASI = Path(__file__).with_name("universiteler.json")
+SURELER = (25, 50, 90)
+MOLA_DK = 10
+BEKLEYEN_ZAMAN_ASIMI = 90   # arka plandaki sekmeler dakikada bir sorabiliyor
+UNUTMA_SURESI = 3 * 3600
+BOSTA_UNUTMA = 600         # masada olmayan ve 10 dakikadır görünmeyen silinir
+EN_COK_KISI = 5000
+MESAJ_ARASI = 0.7           # saniye
+SINYALLER = {"devam", "zor", "az", "bitti"}
+OYLAR = {"mola", "tur", "tanis"}
+
+SIFATLAR = ["Uykusuz", "Sakin", "Dalgın", "İnatçı", "Meraklı", "Kahveli", "Sessiz",
+            "Azimli", "Gözlüklü", "Telaşsız", "Düşünceli", "Gececi"]
+HAYVANLAR = ["Baykuş", "Kirpi", "Tilki", "Kaplumbağa", "Karga", "Sincap", "Vaşak",
+             "Leylek", "Su Samuru", "Porsuk", "Kedi", "Martı"]
+ISARETLER = ["masaya ters çevrilmiş bir defter", "kalemi kulağının arkasına takmak",
+             "elinde kapağı açık bir kalem", "defterin üstüne konmuş bir silgi",
+             "elinde ikiye katlanmış boş bir kâğıt"]
+
+kilit = threading.RLock()
+kisiler = {}   # anahtar -> kişi
+hiz = 1.0
+
+
+def sade(metin):
+    """Büyük/küçük harf, Türkçe karakter ve boşluk farklarını yok sayar."""
+    metin = metin.replace("İ", "i").replace("I", "i").lower()
+    metin = metin.translate(str.maketrans("ıçğöşüâîû", "icgosuaiu"))
+    return " ".join("".join(c if c.isalnum() else " " for c in metin).split())
+
+
+def okul_adlari():
+    """Kısaltma ve "Üniversitesi"siz yazımları listedeki tam ada bağlar."""
+    adlar = {}
+    for o in json.loads(OKUL_DOSYASI.read_text(encoding="utf-8")):
+        tam = sade(o["ad"])
+        for yazim in (tam, tam.removesuffix(" universitesi"), sade(o.get("kisa", ""))):
+            if yazim:
+                adlar[yazim] = adlar[yazim + " universitesi"] = o["ad"]
+    return adlar
+
+
+OKUL_ADLARI = okul_adlari()
+
+
+def temiz(veri, alan, sinir):
+    deger = veri.get(alan, "")
+    return " ".join(deger.split())[:sinir] if isinstance(deger, str) else ""
+
+
+class Hata(Exception):
+    pass
+
+
+def aktif_mi(k):
+    return time.time() - k["gorulme"] < BEKLEYEN_ZAMAN_ASIMI
+
+
+def es(k):
+    m = k["masa"]
+    return next(x for x in m["kisiler"] if x is not k)
+
+
+def ilerlet(m):
+    """Süresi dolan evreyi bir sonrakine taşır."""
+    if m["evre"] in ("calisma", "mola") and time.time() >= m["bitis"]:
+        if m["evre"] == "calisma":
+            molaya_gec(m)
+        else:
+            m["evre"] = "bitti"
+
+
+def molaya_gec(m):
+    m.update(evre="mola", bitis=time.time() + MOLA_DK * 60 / hiz, tur=m["tur"] + 1)
+    m["oylar"]["mola"].clear()
+
+
+def calismaya_gec(m):
+    m.update(evre="calisma", bitis=time.time() + m["dakika"] * 60 / hiz, sinyaller={})
+    m["oylar"]["tur"].clear()
+
+
+def eslestir(k):
+    adaylar = [a for a in kisiler.values()
+               if a is not k and a["durum"] == "bekliyor" and aktif_mi(a)
+               and a["okul_key"] == k["okul_key"]
+               and a["id"] not in k["engelli"] and k["id"] not in a["engelli"]]
+    if not adaylar:
+        return
+    # Önce aynı ders, sonra aynı tarz, sonra yakın süre, sonra en uzun bekleyen
+    a = min(adaylar, key=lambda a: (a["ders_key"] != k["ders_key"], a["tarz"] != k["tarz"],
+                                    abs(a["dakika"] - k["dakika"]), a["bekleme"]))
+    if a["rumuz"] == k["rumuz"]:
+        k["rumuz"] = rumuz_uret(a["rumuz"])
+    m = {"kisiler": [a, k], "dakika": min(a["dakika"], k["dakika"]), "tur": 0,
+         "sohbet": a["tarz"] == k["tarz"] == "sohbet", "mesajlar": [], "sinyaller": {},
+         "oylar": {o: set() for o in OYLAR}, "isaret": random.choice(ISARETLER)}
+    calismaya_gec(m)
+    for x in (a, k):
+        x.update(durum="masada", masa=m)
+
+
+def rumuz_uret(haric=None):
+    while True:
+        r = f"{random.choice(SIFATLAR)} {random.choice(HAYVANLAR)}"
+        if r != haric:
+            return r
+
+
+def kalk(k):
+    m = k["masa"]
+    if m and m["evre"] != "ayrildi":
+        m["evre"] = "ayrildi"
+    k.update(durum="disarida", masa=None)
+
+
+def supur():
+    simdi = time.time()
+    for anahtar, k in list(kisiler.items()):
+        if simdi - k["gorulme"] > (UNUTMA_SURESI if k["durum"] == "masada" else BOSTA_UNUTMA):
+            kalk(k)
+            del kisiler[anahtar]
+
+
+# ---- istekler ----
+
+def otur(veri, k):
+    okul, ders = temiz(veri, "okul", 80), temiz(veri, "ders", 40)
+    okul = OKUL_ADLARI.get(sade(okul), okul)
+    if len(sade(okul)) < 3:
+        raise Hata("Okulunun adını yaz.")
+    if not sade(ders):
+        raise Hata("Hangi derse çalıştığını yaz.")
+    if veri.get("dakika") not in SURELER or veri.get("tarz") not in ("sessiz", "sohbet"):
+        raise Hata("Süre ve mola tercihini seç.")
+    if veri.get("onay") is not True:
+        raise Hata("Devam etmek için kütüphanede ve 18 yaşından büyük olduğunu onayla.")
+    supur()
+    if k is None:
+        if len(kisiler) >= EN_COK_KISI:
+            raise Hata("Site şu an çok kalabalık. Birkaç dakika sonra yeniden dene.")
+        k = {"anahtar": secrets.token_urlsafe(24), "id": secrets.token_hex(8), "engelli": set(),
+             "masa": None, "durum": "disarida"}
+        kisiler[k["anahtar"]] = k
+    kalk(k)
+    k.update(okul=okul, okul_key=sade(okul), ders=ders, ders_key=sade(ders),
+             hedef=temiz(veri, "hedef", 90), dakika=veri["dakika"], tarz=veri["tarz"],
+             rumuz=rumuz_uret(), durum="bekliyor", bekleme=time.time(), gorulme=time.time())
+    eslestir(k)
+    return dict(gorunum(k), anahtar=k["anahtar"])
+
+
+def masa_al(k, *evreler):
+    m = k["masa"]
+    if not m:
+        raise Hata("Şu anda bir masada değilsin.")
+    ilerlet(m)
+    if m["evre"] not in evreler:
+        raise Hata("Bu artık yapılamıyor, masanın durumu değişti.")
+    return m
+
+
+def sinyal(veri, k):
+    m = masa_al(k, "calisma")
+    if veri.get("ad") not in SINYALLER:
+        raise Hata("Bilinmeyen işaret.")
+    m["sinyaller"][k["id"]] = {"ad": veri["ad"], "an": time.time()}
+
+
+def oy(veri, k):
+    ad = veri.get("ad")
+    if ad not in OYLAR:
+        raise Hata("Bilinmeyen seçim.")
+    m = masa_al(k, *(("calisma",) if ad == "mola" else ("mola",)))
+    kume = m["oylar"][ad]
+    kume.symmetric_difference_update({k["id"]}) if len(kume) < 2 else None
+    if len(kume) == 2:
+        if ad == "mola":
+            molaya_gec(m)
+        elif ad == "tur":
+            calismaya_gec(m)
+
+
+def mesaj(veri, k):
+    m = masa_al(k, "mola")
+    if not m["sohbet"]:
+        raise Hata("Bu masa sessiz, sohbet kapalı.")
+    metin = temiz(veri, "metin", 300)
+    if metin and time.time() - k.get("son_mesaj", 0) < MESAJ_ARASI:
+        raise Hata("Çok hızlı yazıyorsun.")
+    if metin:
+        k["son_mesaj"] = time.time()
+        m["mesajlar"] = (m["mesajlar"] + [{"kim": k["id"], "metin": metin}])[-100:]
+
+
+def ayril(veri, k):
+    if k["masa"] and veri.get("bildir") is True:
+        k["engelli"].add(es(k)["id"])
+    kalk(k)
+
+
+def gorunum(k):
+    m = k["masa"]
+    if k["durum"] == "bekliyor":
+        eslestir(k)
+        m = k["masa"]
+    g = {"durum": k["durum"], "rumuz": k.get("rumuz"), "okul": k.get("okul"),
+         "ders": k.get("ders"), "hedef": k.get("hedef")}
+    if k["durum"] == "bekliyor":
+        g["okulda"] = sum(1 for x in kisiler.values() if x is not k and x["durum"] == "masada"
+                          and x["okul_key"] == k["okul_key"] and x["masa"]["evre"] in ("calisma", "mola"))
+    if m:
+        ilerlet(m)
+        e = es(k)
+        s = m["sinyaller"]
+        o = m["oylar"]
+        tanis = len(o["tanis"]) == 2
+        g.update(evre=m["evre"], kalan=max(0, m["bitis"] - time.time()), hiz=hiz, dakika=m["dakika"],
+                 tur=m["tur"], sohbet=m["sohbet"], ortak_ders=k["ders_key"] == e["ders_key"],
+                 es={"rumuz": e["rumuz"], "ders": e["ders"], "hedef": e["hedef"],
+                     "ekranda": aktif_mi(e), "sinyal": s.get(e["id"], {}).get("ad")},
+                 benim_sinyal=s.get(k["id"], {}).get("ad"),
+                 mesajlar=[{"ben": x["kim"] == k["id"], "metin": x["metin"]} for x in m["mesajlar"]],
+                 oy={"mola": k["id"] in o["mola"], "es_mola": e["id"] in o["mola"],
+                     "tur": k["id"] in o["tur"], "es_tur": e["id"] in o["tur"],
+                     # Karşı tarafın tanışma isteği yalnızca karşılıklıysa görünür
+                     "tanis": k["id"] in o["tanis"]},
+                 isaret=m["isaret"] if tanis else None)
+    return g
+
+
+EYLEMLER = {"/api/sinyal": sinyal, "/api/oy": oy, "/api/mesaj": mesaj, "/api/ayril": ayril,
+            "/api/durum": lambda veri, k: None}
+
+
+class Isleyici(BaseHTTPRequestHandler):
+    timeout = 15                # yarım bırakılan bağlantılar sunucuyu tutmasın
+
+    def yanit(self, kod, govde, tur="application/json; charset=utf-8"):
+        self.send_response(kod)
+        self.send_header("Content-Type", tur)
+        self.send_header("Content-Length", str(len(govde)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "DENY")
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(govde)
+
+    def js(self, kod, nesne):
+        self.yanit(kod, json.dumps(nesne, ensure_ascii=False).encode())
+
+    def do_GET(self):
+        if self.path.split("?")[0] == "/":
+            self.yanit(200, SAYFA.read_bytes(), "text/html; charset=utf-8")
+        elif self.path == "/universiteler.json":
+            self.yanit(200, OKUL_DOSYASI.read_bytes())
+        else:
+            self.js(404, {"hata": "Sayfa yok."})
+
+    do_HEAD = do_GET
+
+    def do_POST(self):
+        try:
+            uzunluk = int(self.headers.get("Content-Length", 0))
+            if not 0 < uzunluk <= 4096:
+                raise ValueError
+            veri = json.loads(self.rfile.read(uzunluk))
+            if not isinstance(veri, dict):
+                raise ValueError
+        except ValueError:
+            self.close_connection = True
+            return self.js(400, {"hata": "İstek okunamadı."})
+        try:
+            with kilit:
+                anahtar = veri.get("anahtar")
+                k = kisiler.get(anahtar) if isinstance(anahtar, str) else None
+                if k:
+                    k["gorulme"] = time.time()
+                if self.path == "/api/otur":
+                    sonuc = otur(veri, k)
+                elif self.path not in EYLEMLER:
+                    return self.js(404, {"hata": "Böyle bir işlem yok."})
+                elif k is None:
+                    return self.js(401, {"hata": "Oturumun sona ermiş. Yeniden otur."})
+                else:
+                    EYLEMLER[self.path](veri, k)
+                    sonuc = gorunum(k)
+            self.js(200, sonuc)
+        except Hata as h:
+            self.js(422, {"hata": str(h)})
+
+    def log_message(self, *a):
+        pass
+
+
+if __name__ == "__main__":
+    p = argparse.ArgumentParser()
+    p.add_argument("--port", type=int, default=int(os.environ.get("PORT", 8000)))
+    p.add_argument("--ag", action="store_true", help="aynı ağdaki cihazlara aç")
+    p.add_argument("--hiz", type=float, default=1.0, help="deneme için zamanı hızlandır")
+    a = p.parse_args()
+    hiz = max(1.0, a.hiz)
+    sunucu = ThreadingHTTPServer(("0.0.0.0" if a.ag or "PORT" in os.environ else "127.0.0.1", a.port), Isleyici)
+    print(f"Hazir: http://localhost:{a.port}", flush=True)
+    try:
+        sunucu.serve_forever()
+    except KeyboardInterrupt:
+        pass

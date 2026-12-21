@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: karsi-sandalye
+    runtime: python
+    plan: free
+    region: frankfurt
+    buildCommand: python -m py_compile sunucu.py
+    startCommand: python sunucu.py
+    healthCheckPath: /
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.14.10

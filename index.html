@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Karşı Sandalye</title>
+<meta name="description" content="Kütüphanede yalnız çalışma. Okulundan biriyle anonim olarak aynı masaya otur.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23262b61'/><circle cx='16' cy='16' r='9' fill='%23ffd66b'/></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Zilla+Slab:wght@500;600;700&display=swap">
+<style>
+:root {
+  --zemin: #262b61;
+  --masa: #3a4190;
+  --masa-kenar: #1b1f4a;
+  --isik: #ffd66b;
+  --kagit: #f5f7ff;
+  --murekkep: #1a1d45;
+  --soluk: #50557f;
+  --abajur: #16765a;
+  --uyari: #b3263c;
+  --baslik: "Zilla Slab", Rockwell, Georgia, serif;
+}
+* { box-sizing: border-box; margin: 0; }
+[hidden] { display: none !important; }
+body {
+  min-height: 100vh; background: var(--zemin); color: var(--kagit);
+  font: 1.0625rem/1.5 "Atkinson Hyperlegible", Verdana, sans-serif;
+  display: grid; grid-template-rows: auto 1fr;
+}
+button, input { font: inherit; color: inherit; }
+:focus-visible { outline: 3px solid var(--isik); outline-offset: 3px; }
+.kagit :focus-visible { outline-color: var(--abajur); }
+
+header { padding: 1.1rem clamp(1rem, 4vw, 2.5rem); display: flex; justify-content: space-between; gap: 1rem; align-items: baseline; }
+.marka { font: 700 1.35rem var(--baslik); }
+#kimlik { color: #c9cdf4; text-align: right; }
+
+/* Masa: yukarıdan görünüş, iki ucunda birer sandalye */
+main { padding: 0 clamp(.75rem, 4vw, 2.5rem) 1.5rem; display: grid; place-items: center; }
+.sahne { width: min(1080px, 100%); }
+.sandalye { width: 190px; height: 38px; margin: 0 auto -8px; background: #30367a; border: 3px solid var(--masa-kenar); border-radius: 26px 26px 0 0; transition: background .9s; }
+.sandalye.alt { margin: -8px auto 0; border-radius: 0 0 26px 26px; }
+.sandalye.dolu { background: var(--abajur); }
+.masa {
+  position: relative; overflow: hidden; background: var(--masa); border: 3px solid var(--masa-kenar);
+  border-bottom-width: 12px; border-radius: 30px; padding: clamp(1.25rem, 4vw, 3.25rem);
+  min-height: 560px; display: grid; align-items: center;
+}
+.masa::before {
+  content: ""; position: absolute; left: 50%; top: 50%; width: 900px; aspect-ratio: 1; border-radius: 50%;
+  background: radial-gradient(circle, var(--isik) 0 27%, #ffd66b66 45%, #ffd66b00 70%);
+  transform: translate(-50%, -50%) scale(.1); opacity: 0; transition: transform 1.2s cubic-bezier(.2,.8,.2,1), opacity .5s;
+}
+.masa.yanik::before { transform: translate(-50%, -50%); opacity: 1; }
+.masa > section { position: relative; }
+
+.kagit { background: var(--kagit); color: var(--murekkep); border-radius: 4px; }
+h1 { font: 700 clamp(2.5rem, 6vw, 4.4rem)/1 var(--baslik); letter-spacing: -.025em; text-wrap: balance; }
+h2 { font: 600 clamp(1.6rem, 3.6vw, 2.3rem)/1.15 var(--baslik); text-wrap: balance; }
+
+/* Giriş */
+#giris { display: grid; grid-template-columns: 1fr minmax(0, 430px); gap: clamp(1.5rem, 5vw, 4rem); align-items: center; }
+.tanitim p { margin-top: 1.25rem; max-width: 38ch; font-size: 1.15rem; color: #e2e5ff; }
+form.kagit { padding: 1.5rem; display: grid; gap: 1.05rem; transform: rotate(.6deg); }
+.alan > span, legend { display: block; font-weight: 700; margin-bottom: .25rem; padding: 0; }
+.alan input { width: 100%; padding: .55rem 0; border: 0; border-bottom: 2px solid var(--murekkep); background: none; border-radius: 0; }
+.alan input::placeholder { color: #6a6f98; }
+.alan small { color: var(--soluk); }
+fieldset { border: 0; padding: 0; min-width: 0; }
+.secenek { display: flex; gap: .5rem; }
+.secenek label { flex: 1; position: relative; }
+.secenek input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
+.secenek span { display: block; text-align: center; padding: .5rem .4rem; border: 2px solid #b9bddb; border-radius: 8px; }
+.secenek input:checked + span { background: var(--murekkep); border-color: var(--murekkep); color: var(--kagit); }
+.secenek input:focus-visible + span { outline: 3px solid var(--abajur); outline-offset: 2px; }
+.onay { display: flex; gap: .6rem; align-items: flex-start; }
+.onay input { width: 1.2rem; height: 1.2rem; margin-top: .15rem; accent-color: var(--abajur); flex: none; }
+
+.dugme { border: 2px solid transparent; border-radius: 8px; padding: .65rem 1.1rem; font-weight: 700; cursor: pointer; background: var(--abajur); color: #fff; }
+.dugme:hover { background: #0f6049; }
+.dugme.sade { background: none; border-color: currentColor; color: var(--murekkep); }
+.dugme.sade:hover { background: #dfe3fa; }
+.dugme.sade[aria-pressed=true] { background: var(--murekkep); border-color: var(--murekkep); color: var(--kagit); }
+.baglanti { background: none; border: 0; padding: .4rem 0; text-decoration: underline; text-underline-offset: .2em; cursor: pointer; }
+.hata { color: var(--uyari); font-weight: 700; }
+
+/* Bekleme */
+#bekleme, #son { text-align: center; display: grid; justify-items: center; gap: 1rem; }
+#bekleme p, #son p { max-width: 46ch; }
+.lamba { width: 110px; height: 110px; border-radius: 50%; background: var(--abajur); border: 9px solid #0e553f; display: grid; place-items: center; }
+.lamba i { width: 24px; height: 24px; border-radius: 50%; background: var(--isik); animation: kirp 2.8s ease-in-out infinite; }
+@keyframes kirp { 50% { opacity: .25; } }
+
+/* Oturum */
+#oturum { display: grid; justify-items: center; gap: 1.5rem; }
+.kisi { width: min(560px, 100%); padding: 1rem 1.25rem; }
+.kisi strong { font: 700 1.3rem var(--baslik); }
+.kisi p { overflow-wrap: anywhere; }
+.kisi .not { color: var(--soluk); }
+.durum { margin-top: .5rem; font-weight: 700; color: var(--abajur); }
+.orta { text-align: center; color: var(--murekkep); }
+#sayac { font: 700 clamp(5rem, 17vw, 9rem)/.95 var(--baslik); font-variant-numeric: tabular-nums lining-nums; letter-spacing: -.04em; }
+.dizi { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .85rem; }
+#sohbet { margin-top: 1rem; }
+#mesajlar { list-style: none; padding: 0; max-height: 210px; overflow-y: auto; display: grid; gap: .4rem; }
+#mesajlar li { justify-self: start; max-width: 85%; padding: .4rem .75rem; background: #dfe3fa; border-radius: 10px 10px 10px 2px; overflow-wrap: anywhere; }
+#mesajlar li.ben { justify-self: end; background: var(--murekkep); color: var(--kagit); border-radius: 10px 10px 2px 10px; }
+#yaz { display: flex; gap: .5rem; margin-top: .75rem; }
+#yaz input { flex: 1; min-width: 0; padding: .55rem .75rem; border: 2px solid #8f94bd; border-radius: 8px; background: #fff; }
+#bulusma { margin-top: 1rem; padding: .9rem 1rem; background: var(--isik); border-radius: 8px; }
+.cikis { display: flex; gap: 1.5rem; justify-content: center; padding-top: .8rem; flex-wrap: wrap; }
+#baglanti-yok { position: fixed; inset: auto 1rem 1rem; margin: auto; width: fit-content; background: var(--kagit); color: var(--uyari); padding: .7rem 1rem; border-radius: 8px; font-weight: 700; }
+
+@media (max-width: 800px) {
+  #giris { grid-template-columns: 1fr; }
+  form.kagit { transform: none; padding: 1.15rem; }
+  .masa { border-radius: 20px; }
+}
+@media (prefers-reduced-motion: reduce) { *, *::before { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+<header><span class="marka">Karşı Sandalye</span><span id="kimlik"></span></header>
+
+<main><div class="sahne">
+  <div class="sandalye" id="karsi"></div>
+  <div class="masa" id="masa">
+
+    <section id="giris">
+      <div class="tanitim">
+        <h1>Karşındaki sandalye boş kalmasın.</h1>
+        <p>Okulunda, şu an kütüphanede çalışan biriyle anonim olarak aynı masaya otur. Süreniz ortak, adınız gizli.</p>
+        <p>Çalışırken mesajlaşma yok. Sohbet molada, o da ikiniz isterseniz.</p>
+      </div>
+      <form class="kagit" id="form">
+        <label class="alan"><span>Okulun</span>
+          <input name="okul" list="okullar" maxlength="80" required autocomplete="off" placeholder="Listeden seç veya yaz"></label>
+        <datalist id="okullar"></datalist>
+        <label class="alan"><span>Ders</span>
+          <input name="ders" maxlength="40" required autocomplete="off" placeholder="Örneğin Fizik 1"></label>
+        <label class="alan"><span>Bugünkü hedefin</span>
+          <input name="hedef" maxlength="90" autocomplete="off" placeholder="3. ünitenin sorularını bitirmek">
+          <small>Boş bırakabilirsin. Karşındaki bunu görür.</small></label>
+        <fieldset><legend>Ne kadar çalışacaksın?</legend><div class="secenek">
+          <label><input type="radio" name="dakika" value="25" checked><span>25 dk</span></label>
+          <label><input type="radio" name="dakika" value="50"><span>50 dk</span></label>
+          <label><input type="radio" name="dakika" value="90"><span>90 dk</span></label></div></fieldset>
+        <fieldset><legend>Molada</legend><div class="secenek">
+          <label><input type="radio" name="tarz" value="sohbet" checked><span>Sohbet olur</span></label>
+          <label><input type="radio" name="tarz" value="sessiz"><span>Sessiz kalayım</span></label></div></fieldset>
+        <label class="onay"><input type="checkbox" name="onay" required><span>Kütüphanedeyim ve 18 yaşından büyüğüm.</span></label>
+        <p class="hata" id="form-hata" role="alert" hidden></p>
+        <button class="dugme">Masaya otur</button>
+      </form>
+    </section>
+
+    <section id="bekleme" hidden>
+      <div class="lamba"><i></i></div>
+      <h2>Karşına biri oturunca lamba yanacak</h2>
+      <p id="bekleme-bilgi"></p>
+      <p>Çalışmaya başlayabilirsin. Bu sekmeyi açık bırakman yeterli.</p>
+      <button class="baglanti" data-ayril>Vazgeç</button>
+    </section>
+
+    <section id="oturum" hidden>
+      <div class="kisi kagit">
+        <strong id="es-rumuz"></strong> <span id="es-ders"></span>
+        <p class="not" id="es-hedef"></p>
+        <p class="durum" id="es-durum" aria-live="polite"></p>
+      </div>
+      <div class="orta"><div id="sayac" role="timer"></div><div id="evre"></div></div>
+      <div class="kisi kagit">
+        <div id="calisma-alani">
+          <p id="ben-hedef"></p>
+          <div class="dizi" id="sinyaller"></div>
+          <div class="dizi"><button class="dugme" data-oy="mola" id="oy-mola"></button></div>
+        </div>
+        <div id="mola-alani">
+          <p id="mola-bilgi"></p>
+          <div id="sohbet"><ul id="mesajlar" aria-live="polite"></ul>
+            <form id="yaz"><input maxlength="300" autocomplete="off" aria-label="Mesajın" placeholder="Mesaj yaz"><button class="dugme">Gönder</button></form></div>
+          <div class="dizi">
+            <button class="dugme" data-oy="tur" id="oy-tur"></button>
+            <button class="dugme sade" data-oy="tanis" id="oy-tanis"></button></div>
+          <p class="not" id="tanis-not">Tanışma isteğini karşındaki yalnızca o da isterse öğrenir.</p>
+          <p id="bulusma" hidden></p>
+        </div>
+      </div>
+    </section>
+
+    <section id="son" hidden>
+      <h2 id="son-baslik"></h2><p id="son-bilgi"></p>
+      <button class="dugme" id="yeniden">Yeni birini bekle</button>
+      <button class="baglanti" data-ayril>Başa dön</button>
+    </section>
+  </div>
+  <div class="sandalye alt" id="benim"></div>
+  <div class="cikis" id="cikis" hidden>
+    <button class="baglanti" data-ayril>Masadan kalk</button>
+    <button class="baglanti" id="bildir">Rahatsız oldum, bir daha eşleştirme</button>
+  </div>
+</div></main>
+<div id="baglanti-yok" role="alert" hidden>Bağlantı koptu. Yeniden deneniyor.</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const yaz = (id, metin) => { if ($(id).textContent !== metin) $(id).textContent = metin; };
+fetch("/universiteler.json").then(r => r.json()).then(liste => $("okullar").append(...liste.map(o => {
+  const s = new Option("", o.ad);
+  s.label = o.kisa ? `${o.kisa}, ${o.tur}` : o.tur;
+  return s;
+}))).catch(() => {});   // liste gelmezse okul adı elle yazılabilir
+
+const SINYAL = {
+  devam: ["Odaktayım", "Odaklanmış çalışıyor"], zor: ["Zorlanıyorum", "Zorlanıyor ama masada"],
+  az: ["Az kaldı", "Hedefine az kaldı"], bitti: ["Hedefim bitti", "Hedefini bitirdi"] };
+for (const [ad, [etiket]] of Object.entries(SINYAL)) {
+  const b = document.createElement("button");
+  b.className = "dugme sade"; b.textContent = etiket; b.dataset.sinyal = ad;
+  b.onclick = () => eylem("sinyal", { ad });
+  $("sinyaller").append(b);
+}
+
+let anahtar = sessionStorage.getItem("anahtar"), durum = null, bitis = 0, sira = 0, mesajIzi = "";
+
+async function iste(yol, veri = {}) {
+  const no = ++sira;
+  let r;
+  try {
+    r = await fetch("/api/" + yol, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...veri, anahtar }) });
+  } catch { $("baglanti-yok").hidden = false; throw new Error("Sunucuya ulaşılamadı. Bağlantını kontrol edip yeniden dene."); }
+  $("baglanti-yok").hidden = true;
+  const g = await r.json();
+  if (r.status === 401) { anahtar = null; sessionStorage.removeItem("anahtar"); ciz({ durum: "disarida" }); }
+  if (!r.ok) throw new Error(g.hata);
+  if (g.anahtar) sessionStorage.setItem("anahtar", anahtar = g.anahtar);
+  if (no === sira) ciz(g);      // geciken eski yanıtlar ekranı geri almasın
+}
+const eylem = (yol, veri) => iste(yol, veri).catch(() => anahtar && iste("durum").catch(() => {}));
+
+function ciz(g) {
+  durum = g;
+  const masada = g.durum === "masada", canli = masada && (g.evre === "calisma" || g.evre === "mola");
+  $("giris").hidden = g.durum !== "disarida";
+  $("bekleme").hidden = g.durum !== "bekliyor";
+  $("oturum").hidden = !canli;
+  $("son").hidden = !masada || canli;
+  $("cikis").hidden = !canli;
+  $("masa").classList.toggle("yanik", canli);
+  $("karsi").classList.toggle("dolu", canli);
+  $("benim").classList.toggle("dolu", g.durum !== "disarida");
+  yaz("kimlik", g.durum === "disarida" ? "" : `Rumuzun ${g.rumuz}`);
+  if (g.durum === "bekliyor")
+    yaz("bekleme-bilgi", g.okulda ? `${g.okul}: şu an ${g.okulda} kişi eşleşmiş çalışıyor.` : `${g.okul}: şu an başka çalışan yok. İlk oturan sensin.`);
+  if (canli) oturumCiz(g);
+  else if (masada) {
+    yaz("son-baslik", g.evre === "ayrildi" ? "Karşındaki masadan kalktı" : "Mola bitti, masa boşaldı");
+    yaz("son-bilgi", g.tur ? `Birlikte ${g.tur} tur çalıştınız.` : "Aynı ders ve hedefle yeni birini bekleyebilirsin.");
+  }
+  tikla();
+}
+
+function oturumCiz(g) {
+  bitis = performance.now() + g.kalan * 1000;
+  const e = g.es, mola = g.evre === "mola";
+  yaz("es-rumuz", e.rumuz);
+  yaz("es-ders", g.ortak_ders ? `seninle aynı derse çalışıyor: ${e.ders}` : `${e.ders} çalışıyor`);
+  yaz("es-hedef", e.hedef ? `Hedefi: ${e.hedef}` : "Hedef yazmadı.");
+  yaz("es-durum", !e.ekranda ? "Ekranı kapalı, muhtemelen çalışıyor" : !mola && e.sinyal ? SINYAL[e.sinyal][1] : "Masada");
+  yaz("evre", mola ? "Mola" : `${g.dakika} dakikalık çalışma`);
+  $("calisma-alani").hidden = mola; $("mola-alani").hidden = !mola;
+  yaz("ben-hedef", g.hedef ? `Hedefin: ${g.hedef}` : `${g.ders} çalışıyorsun. Karşındakine bir işaret bırakabilirsin.`);
+  for (const b of $("sinyaller").children) b.setAttribute("aria-pressed", b.dataset.sinyal === g.benim_sinyal);
+  yaz("oy-mola", g.oy.mola ? "Mola isteğini geri al" : g.oy.es_mola ? "Mola teklifini kabul et" : "Erken mola öner");
+  yaz("mola-bilgi", g.sohbet ? "Mola sohbeti açık. Kim olduğunu söylemek zorunda değilsin." : "Bu masa sessiz. Kalk, su iç, biraz yürü.");
+  $("sohbet").hidden = !g.sohbet;
+  yaz("oy-tur", g.oy.tur ? "Karşındaki bekleniyor, geri al" : g.oy.es_tur ? "Bir tur daha: o hazır" : "Bir tur daha çalış");
+  $("oy-tanis").hidden = $("tanis-not").hidden = !!g.isaret;
+  yaz("oy-tanis", g.oy.tanis ? "Tanışma isteğini geri al" : "Tanışmak isterim");
+  $("oy-tanis").setAttribute("aria-pressed", g.oy.tanis);
+  $("bulusma").hidden = !g.isaret;
+  if (g.isaret) yaz("bulusma", `İkiniz de tanışmak istediniz. Kütüphanenin danışma masasında buluşun. Birbirinizi tanıma işareti: ${g.isaret}.`);
+  const iz = JSON.stringify(g.mesajlar);
+  if (iz !== mesajIzi) {
+    mesajIzi = iz;
+    $("mesajlar").replaceChildren(...g.mesajlar.map(m => { const li = document.createElement("li"); li.textContent = m.metin; if (m.ben) li.className = "ben"; return li; }));
+    $("mesajlar").scrollTop = 1e6;
+  }
+}
+
+function tikla() {
+  if ($("oturum").hidden) { document.title = durum?.durum === "bekliyor" ? "Bekleniyor | Karşı Sandalye" : "Karşı Sandalye"; return; }
+  const sn = Math.max(0, Math.ceil((bitis - performance.now()) / 1000 * durum.hiz));
+  const t = `${String(Math.floor(sn / 60)).padStart(2, "0")}:${String(sn % 60).padStart(2, "0")}`;
+  yaz("sayac", t);
+  document.title = `${t} ${durum.evre === "mola" ? "Mola" : "Çalışma"}`;
+}
+setInterval(tikla, 250);
+setInterval(() => anahtar && durum?.durum !== "disarida" && iste("durum").catch(() => {}), 1500);
+
+async function otur() {
+  const f = new FormData($("form"));
+  $("form-hata").hidden = true;
+  try {
+    await iste("otur", { okul: f.get("okul"), ders: f.get("ders"), hedef: f.get("hedef"), dakika: +f.get("dakika"), tarz: f.get("tarz"), onay: f.has("onay") });
+    sessionStorage.setItem("form", JSON.stringify(Object.fromEntries(f)));
+    scrollTo(0, 0);
+  } catch (h) {
+    ciz({ durum: "disarida" });
+    $("form-hata").textContent = h.message; $("form-hata").hidden = false;
+  }
+}
+$("form").onsubmit = e => { e.preventDefault(); otur(); };
+$("yeniden").onclick = otur;
+$("yaz").onsubmit = e => {
+  e.preventDefault();
+  const i = e.target.querySelector("input"), metin = i.value.trim();
+  if (metin) iste("mesaj", { metin }).then(() => { i.value = ""; }).catch(() => {});
+};
+document.querySelectorAll("[data-oy]").forEach(b => b.onclick = () => eylem("oy", { ad: b.dataset.oy }));
+document.querySelectorAll("[data-ayril]").forEach(b => b.onclick = () => eylem("ayril"));
+$("bildir").onclick = () => eylem("ayril", { bildir: true });
+
+// Sayfa yenilenince form ve masa geri gelsin
+for (const [ad, deger] of Object.entries(JSON.parse(sessionStorage.getItem("form") || "{}"))) {
+  const alan = $("form").elements[ad];
+  if (alan.type === "checkbox") alan.checked = true; else alan.value = deger;
+}
+ciz({ durum: "disarida" });
+if (anahtar) iste("durum").catch(() => {});
+</script>
+</body>
+</html>
