@@ -8,6 +8,8 @@ Hiçbir şey diske ya da kayda yazılmaz. Bellektekiler de işi bitince en geç 
 mesajlar yazıldıktan, masa kapandıktan, bekleyen kişi görünmez olduktan 10 dakika sonra.
 """
 import argparse
+import base64
+import gzip
 import hashlib
 import json
 import os
@@ -18,6 +20,7 @@ import sys
 import threading
 import time
 import unicodedata
+from functools import lru_cache
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -206,9 +209,9 @@ def supur():
                 m["ipuclari"].clear()
             k["masa"] = None
             del kisiler[anahtar]
-    for tablo in (kovalar, kisi_kovalari):
+    for tablo, sure in ((kovalar, 120), (kisi_kovalari, 120), (dosya_kovalari, SILME_SURESI)):
         for ad, (_, an) in list(tablo.items()):
-            if simdi - an >= 120:
+            if simdi - an >= sure:
                 del tablo[ad]
 
 
@@ -227,12 +230,26 @@ kovalar = {}
 kisi_kovalari = {}
 
 
-def izin(tablo, ad, saniyede, birikim):
+def izin(tablo, ad, saniyede, birikim, miktar=1):
     simdi = time.time()
     kalan, an = tablo.get(ad, (birikim, simdi))
     kalan = min(birikim, kalan + (simdi - an) * saniyede)
-    tablo[ad] = (kalan - 1 if kalan >= 1 else kalan, simdi)
-    return kalan >= 1
+    tablo[ad] = (kalan - miktar if kalan >= miktar else kalan, simdi)
+    return kalan >= miktar
+
+
+# ---- veri kotası ----
+# Render'da aylık 5 GB aşılırsa, hesapta kart varsa ücret çıkar. Site bu bütçeyi aşacak yanıtı
+# göndermez, bağlantıyı kapatır: saldırı faturaya değil, en fazla geçici duraklamaya yol açar.
+AYLIK_KOTA = float(os.environ.get("AYLIK_KOTA_GB", 4)) * 1e9
+KOTA_BIRIKIM = AYLIK_KOTA / 10
+YANIT_EKI = 900                        # başlıklar ve bağlantı için yanıt başına pay
+kota = {"site": (AYLIK_KOTA / 40, time.time())}     # yeniden başlayınca küçük bir payla başla
+dosya_kovalari = {}                    # bir adresin sayfa ve yazı tipi indirmeleri
+
+
+def kota_izni(bayt):
+    return izin(kota, "site", AYLIK_KOTA / (30 * 86400), KOTA_BIRIKIM, bayt + YANIT_EKI)
 
 
 # ---- istekler ----
@@ -378,6 +395,27 @@ YAZI_TIPLERI = {f"/yazi/{y.name}": y for y in Path(__file__).with_name("yazi").i
 YAYINDA = "RENDER" in os.environ       # yalnızca orada vekil sunucunun başlıklarına güvenilir
 
 
+@lru_cache(64)
+def oku(dosya, _degisme):
+    """Dosyanın içeriği, sıkıştırılmışı ve başlıkları."""
+    ham = dosya.read_bytes()
+    csp, onbellek = "default-src 'none'; frame-ancestors 'none'", "public, max-age=604800"
+    if dosya == SAYFA:
+        # Yalnızca sayfanın kendi kodu çalışsın: içeriğinin özeti tarayıcıya bildirilir
+        ham = ham.replace(b"\r\n", b"\n")
+        ozet = {e: "'sha256-" + base64.b64encode(hashlib.sha256(
+            ham.split(f"<{e}>".encode(), 1)[1].split(f"</{e}>".encode(), 1)[0]).digest()).decode() + "'"
+            for e in ("script", "style")}
+        csp = (f"default-src 'none'; script-src {ozet['script']}; style-src 'self' {ozet['style']}; font-src 'self'; "
+               "img-src data:; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'")
+        onbellek = "no-store"
+    elif dosya == OKUL_DOSYASI:
+        onbellek = "public, max-age=86400"
+    tur = {".html": "text/html; charset=utf-8", ".json": "application/json; charset=utf-8",
+           ".css": "text/css; charset=utf-8", ".woff2": "font/woff2"}[dosya.suffix]
+    return ham, None if dosya.suffix == ".woff2" else gzip.compress(ham), tur, csp, onbellek
+
+
 class Sunucu(ThreadingHTTPServer):
     request_queue_size = 128
     yer = threading.BoundedSemaphore(EN_COK_BAGLANTI)
@@ -407,21 +445,30 @@ class Isleyici(BaseHTTPRequestHandler):
     def version_string(self):
         return "ks"             # kullanılan yazılımı ve sürümünü söyleme
 
-    def yanit(self, kod, govde, tur="application/json; charset=utf-8", nonce=None, onbellek="no-store"):
-        kaynak = f"'nonce-{nonce}'" if nonce else "'none'"
+    def yanit(self, kod, govde, tur="application/json; charset=utf-8", csp="default-src 'none'; frame-ancestors 'none'",
+              onbellek="no-store", sikisik=None):
+        if sikisik and "gzip" in self.headers.get("Accept-Encoding", ""):
+            govde = sikisik
+        else:
+            sikisik = None
+        with kilit:
+            if not kota_izni(len(govde)):
+                self.close_connection = True
+                return                      # kota bitti: tek bayt bile gönderme
         self.send_response(kod)
-        for ad, deger in {
-            "Content-Type": tur, "Content-Length": str(len(govde)), "Cache-Control": onbellek,
-            "Content-Security-Policy": f"default-src 'none'; script-src {kaynak}; style-src 'self' {kaynak if nonce else ''}; "
-                                       "font-src 'self'; img-src data:; connect-src 'self'; form-action 'self'; "
-                                       "base-uri 'none'; frame-ancestors 'none'",
-            "X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY", "Referrer-Policy": "no-referrer",
-            "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=(), screen-wake-lock=(self)",
-            "Cross-Origin-Opener-Policy": "same-origin", "Cross-Origin-Resource-Policy": "same-origin",
-        }.items():
+        basliklar = {"Content-Type": tur, "Content-Length": str(len(govde)), "Cache-Control": onbellek,
+                     "Content-Security-Policy": csp, "X-Content-Type-Options": "nosniff"}
+        if sikisik:
+            basliklar["Content-Encoding"] = "gzip"
+        if tur.startswith("text/html"):
+            basliklar |= {
+                "X-Frame-Options": "DENY", "Referrer-Policy": "no-referrer",
+                "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=(), screen-wake-lock=(self)",
+                "Cross-Origin-Opener-Policy": "same-origin"}
+            if YAYINDA:
+                basliklar["Strict-Transport-Security"] = "max-age=31536000"
+        for ad, deger in basliklar.items():
             self.send_header(ad, deger)
-        if YAYINDA:
-            self.send_header("Strict-Transport-Security", "max-age=31536000")
         self.end_headers()
         if self.command != "HEAD":
             self.wfile.write(govde)
@@ -436,18 +483,16 @@ class Isleyici(BaseHTTPRequestHandler):
         return hashlib.blake2b(ip.encode("utf-8", "replace"), key=TUZ, digest_size=12).digest()
 
     def do_GET(self):
+        self.close_connection = True
         yol = self.path.split("?")[0]
-        if yol == "/":
-            nonce = secrets.token_urlsafe(16)
-            sayfa = SAYFA.read_text(encoding="utf-8")
-            for etiket in ("script", "style"):
-                sayfa = sayfa.replace(f"<{etiket}>", f'<{etiket} nonce="{nonce}">', 1)
-            self.yanit(200, sayfa.encode(), "text/html; charset=utf-8", nonce)
-        elif yol == "/universiteler.json":
-            self.yanit(200, OKUL_DOSYASI.read_bytes())
-        elif yol in YAZI_TIPLERI:
-            tur = "font/woff2" if yol.endswith("woff2") else "text/css; charset=utf-8"
-            self.yanit(200, YAZI_TIPLERI[yol].read_bytes(), tur, onbellek="public, max-age=604800")
+        dosya = {"/": SAYFA, "/universiteler.json": OKUL_DOSYASI}.get(yol) or YAZI_TIPLERI.get(yol)
+        ham, sikisik, tur, csp, onbellek = oku(dosya, dosya.stat().st_mtime) if dosya else (b"", b"", "", "", "")
+        # Aynı kütüphaneden gelen onlarca kişiye yeter, sürekli indirene yetmez
+        with kilit:
+            if not izin(dosya_kovalari, self.ziyaretci(), 20_000, 20e6, len(sikisik or ham) + YANIT_EKI):
+                return
+        if dosya:
+            self.yanit(200, ham, tur, csp, onbellek, sikisik)
         else:
             self.js(404, {"hata": "Sayfa yok."})
 
@@ -488,7 +533,7 @@ class Isleyici(BaseHTTPRequestHandler):
         if self.path != "/api/otur" and self.path not in EYLEMLER:
             return 404, {"hata": "Böyle bir işlem yok."}
         if k:
-            if not izin(kisi_kovalari, k["id"], 5, 25):
+            if not izin(kisi_kovalari, k["id"], 1.5, 25):
                 return cok_hizli
             k["gorulme"] = time.time()
         elif self.path != "/api/otur":

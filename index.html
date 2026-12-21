@@ -471,8 +471,20 @@ function tikla() {
   document.title = `${t} ${durum.evre === "mola" ? "Mola" : "Çalışma"}`;
 }
 setInterval(tikla, 250);
-const esitle = () => anahtar && durum?.durum !== "disarida" && !yolda && iste("durum").catch(() => {});
-setInterval(esitle, 1500);
+let sonEsitleme = 0;
+const esitle = () => {
+  if (!anahtar || durum?.durum === "disarida" || yolda) return;
+  sonEsitleme = Date.now();
+  iste("durum").catch(() => {});
+};
+// Aylık veri kotası için: sohbette sık, sessizce çalışırken seyrek sor
+function sorguArasi() {
+  if (!durum || durum.durum === "bekliyor") return 2500;
+  if (durum.evre === "mola") return durum.sohbet ? 1500 : 4000;
+  if (durum.evre === "calisma") return bitis - Date.now() > 5000 ? 5000 : 1500;
+  return 15000;
+}
+setInterval(() => { if (Date.now() - sonEsitleme >= sorguArasi()) esitle(); }, 500);
 // Kilit açılınca, uygulamaya dönünce ya da internet gelince beklemeden eşitle
 document.addEventListener("visibilitychange", () => { ekraniAyarla(); if (document.visibilityState === "visible") esitle(); });
 addEventListener("pageshow", esitle);
