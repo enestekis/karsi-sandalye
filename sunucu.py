@@ -4,14 +4,17 @@
            python sunucu.py --ag     (aynı Wi-Fi'daki telefonlar da girebilir)
            python sunucu.py --hiz 60 (deneme: 25 dakika 25 saniyede geçer)
 
-Her şey bellekte durur; sunucu kapanınca silinir.
+Hiçbir şey diske ya da kayda yazılmaz. Bellektekiler de işi bitince en geç 10 dakikada silinir:
+mesajlar yazıldıktan, masa kapandıktan, bekleyen kişi görünmez olduktan 10 dakika sonra.
 """
 import argparse
+import hashlib
 import json
 import os
 import random
 import re
 import secrets
+import sys
 import threading
 import time
 import unicodedata
@@ -23,9 +26,9 @@ OKUL_DOSYASI = Path(__file__).with_name("universiteler.json")
 SURELER = (25, 50, 90)
 MOLA_DK = 10
 BEKLEYEN_ZAMAN_ASIMI = 90   # arka plandaki sekmeler dakikada bir sorabiliyor
-UNUTMA_SURESI = 3 * 3600
-BOSTA_UNUTMA = 600         # masadan kalkmış ve 10 dakikadır görünmeyen silinir
-BEKLEYEN_UNUTMA = 3600     # telefonu kilitlenen, dönünce beklemeye devam edebilsin
+SILME_SURESI = 600          # işi biten her veri en geç bu kadar sonra silinir
+SUPURME_ARASI = 15
+EN_COK_BAGLANTI = 200
 EN_COK_KISI = 5000
 MESAJ_ARASI = 0.7           # saniye
 SINYALLER = {"devam", "zor", "az", "bitti"}
@@ -64,7 +67,18 @@ OKUL_ADLARI = okul_adlari()
 
 def temiz(veri, alan, sinir):
     deger = veri.get(alan, "")
-    return " ".join(deger.split())[:sinir] if isinstance(deger, str) else ""
+    if not isinstance(deger, str):
+        return ""
+    # Yarım (surrogate), denetim ve yazı yönü karakterleri karşı tarafın ekranını bozabilir
+    deger = "".join(" " if c.isspace() else c for c in deger
+                    if c.isspace() or unicodedata.category(c) not in ("Cs", "Cc", "Co", "Cn")
+                    and c not in "\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069")
+    return " ".join(deger.split())[:sinir]
+
+
+def secim(veri, alan, secenekler):
+    deger = veri.get(alan)
+    return deger if type(deger) in (str, int) and deger in secenekler else None
 
 
 class Hata(Exception):
@@ -122,7 +136,13 @@ def ilerlet(m):
         if m["evre"] == "calisma":
             molaya_gec(m)
         else:
-            m["evre"] = "bitti"
+            kapat(m, "bitti")
+
+
+def kapat(m, evre):
+    """Masa kapanınca sohbet hemen, ipuçları ve kalan her şey SILME_SURESI sonra silinir."""
+    m.update(evre=evre, mesajlar=[], sinyaller={})
+    m.setdefault("kapanis", time.time())
 
 
 def molaya_gec(m):
@@ -163,18 +183,56 @@ def rumuz_uret(haric=None):
 
 
 def kalk(k):
-    m = k["masa"]
-    if m and m["evre"] != "ayrildi":
-        m["evre"] = "ayrildi"
+    if k["masa"]:
+        kapat(k["masa"], "ayrildi")
+    for alan in ("okul", "okul_key", "ders", "ders_key", "hedef", "dakika", "tarz", "rumuz", "son_mesaj"):
+        k.pop(alan, None)
     k.update(durum="disarida", masa=None)
 
 
 def supur():
     simdi = time.time()
     for anahtar, k in list(kisiler.items()):
-        if simdi - k["gorulme"] > {"masada": UNUTMA_SURESI, "bekliyor": BEKLEYEN_UNUTMA}.get(k["durum"], BOSTA_UNUTMA):
-            kalk(k)
+        m = k["masa"]
+        if m:
+            ilerlet(m)
+            m["mesajlar"] = [x for x in m["mesajlar"] if simdi - x["an"] < SILME_SURESI]
+            # Açık masada telefonu kilitli olan silinmez; süre masa kapanınca başlar
+            son = m.get("kapanis", simdi)
+        else:
+            son = k["gorulme"]
+        if simdi - son >= SILME_SURESI:
+            if m:
+                m["ipuclari"].clear()
+            k["masa"] = None
             del kisiler[anahtar]
+    for tablo in (kovalar, kisi_kovalari):
+        for ad, (_, an) in list(tablo.items()):
+            if simdi - an >= 120:
+                del tablo[ad]
+
+
+def surekli_supur():
+    while True:
+        time.sleep(SUPURME_ARASI)
+        with kilit:
+            supur()
+
+
+# ---- hız sınırları ----
+# IP adresi saklanmaz: her açılışta değişen gizli bir tuzla özetlenir, 2 dakika sonra silinir.
+# Sınırlar geniş, çünkü bir kütüphanedeki herkes aynı IP'den görünebilir.
+TUZ = secrets.token_bytes(16)
+kovalar = {}
+kisi_kovalari = {}
+
+
+def izin(tablo, ad, saniyede, birikim):
+    simdi = time.time()
+    kalan, an = tablo.get(ad, (birikim, simdi))
+    kalan = min(birikim, kalan + (simdi - an) * saniyede)
+    tablo[ad] = (kalan - 1 if kalan >= 1 else kalan, simdi)
+    return kalan >= 1
 
 
 # ---- istekler ----
@@ -188,11 +246,10 @@ def otur(veri, k):
         raise Hata("Hangi derse çalıştığını yaz.")
     hedef = iletisimsiz(temiz(veri, "hedef", 90))
     iletisimsiz(ders)
-    if veri.get("dakika") not in SURELER or veri.get("tarz") not in ("sessiz", "sohbet"):
+    if secim(veri, "dakika", SURELER) is None or secim(veri, "tarz", ("sessiz", "sohbet")) is None:
         raise Hata("Süre ve mola tercihini seç.")
     if veri.get("onay") is not True:
         raise Hata("Devam etmek için kütüphanede ve 18 yaşından büyük olduğunu onayla.")
-    supur()
     if k is None:
         if len(kisiler) >= EN_COK_KISI:
             raise Hata("Site şu an çok kalabalık. Birkaç dakika sonra yeniden dene.")
@@ -219,14 +276,14 @@ def masa_al(k, *evreler):
 
 def sinyal(veri, k):
     m = masa_al(k, "calisma")
-    if veri.get("ad") not in SINYALLER:
+    if secim(veri, "ad", SINYALLER) is None:
         raise Hata("Bilinmeyen işaret.")
     m["sinyaller"][k["id"]] = {"ad": veri["ad"], "an": time.time()}
 
 
 def oy(veri, k):
-    ad = veri.get("ad")
-    if ad not in OYLAR:
+    ad = secim(veri, "ad", OYLAR)
+    if ad is None:
         raise Hata("Bilinmeyen seçim.")
     m = masa_al(k, *(("calisma",) if ad == "mola" else ("mola",)))
     kume = m["oylar"][ad]
@@ -258,7 +315,7 @@ def mesaj(veri, k):
         raise Hata("Çok hızlı yazıyorsun.")
     if metin:
         k["son_mesaj"] = time.time()
-        m["mesajlar"] = (m["mesajlar"] + [{"kim": k["id"], "metin": metin}])[-100:]
+        m["mesajlar"] = (m["mesajlar"] + [{"kim": k["id"], "metin": metin, "an": time.time()}])[-100:]
 
 
 def ipucu(veri, k):
@@ -285,20 +342,22 @@ def gorunum(k):
         eslestir(k)
         m = k["masa"]
     g = {"durum": k["durum"], "rumuz": k.get("rumuz"), "okul": k.get("okul"),
-         "ders": k.get("ders"), "hedef": k.get("hedef")}
+         "ders": k.get("ders"), "hedef": k.get("hedef"),
+         "sure": k.get("dakika"), "tarz": k.get("tarz")}
     if k["durum"] == "bekliyor":
         g["okulda"] = sum(1 for x in kisiler.values() if x is not k and x["durum"] == "masada"
                           and x["okul_key"] == k["okul_key"] and x["masa"]["evre"] in ("calisma", "mola"))
     if m:
         ilerlet(m)
         e = es(k)
+        acik = m["evre"] in ("calisma", "mola")   # kapandıysa karşı taraf başka masada olabilir
         s = m["sinyaller"]
         o = m["oylar"]
         tanis = len(o["tanis"]) == 2 and not m["bildirildi"]
         g.update(evre=m["evre"], kalan=max(0, m["bitis"] - time.time()), hiz=hiz, dakika=m["dakika"],
-                 tur=m["tur"], sohbet=m["sohbet"], ortak_ders=k["ders_key"] == e["ders_key"],
+                 tur=m["tur"], sohbet=m["sohbet"], ortak_ders=acik and k["ders_key"] == e["ders_key"],
                  es={"rumuz": e["rumuz"], "ders": e["ders"], "hedef": e["hedef"],
-                     "ekranda": aktif_mi(e), "sinyal": s.get(e["id"], {}).get("ad")},
+                     "ekranda": aktif_mi(e), "sinyal": s.get(e["id"], {}).get("ad")} if acik else None,
                  benim_sinyal=s.get(k["id"], {}).get("ad"),
                  mesajlar=[{"ben": x["kim"] == k["id"], "metin": x["metin"]} for x in m["mesajlar"]],
                  oy={"mola": k["id"] in o["mola"], "es_mola": e["id"] in o["mola"],
@@ -314,34 +373,92 @@ EYLEMLER = {"/api/sinyal": sinyal, "/api/oy": oy, "/api/mesaj": mesaj, "/api/ipu
             "/api/durum": lambda veri, k: None}
 
 
-class Isleyici(BaseHTTPRequestHandler):
-    timeout = 15                # yarım bırakılan bağlantılar sunucuyu tutmasın
+YAZI_TIPLERI = {f"/yazi/{y.name}": y for y in Path(__file__).with_name("yazi").iterdir()
+                if y.suffix in (".woff2", ".css")}
+YAYINDA = "RENDER" in os.environ       # yalnızca orada vekil sunucunun başlıklarına güvenilir
 
-    def yanit(self, kod, govde, tur="application/json; charset=utf-8"):
+
+class Sunucu(ThreadingHTTPServer):
+    request_queue_size = 128
+    yer = threading.BoundedSemaphore(EN_COK_BAGLANTI)
+
+    def process_request(self, istek, adres):
+        if not self.yer.acquire(blocking=False):
+            return self.shutdown_request(istek)
+        try:
+            super().process_request(istek, adres)
+        except BaseException:
+            self.yer.release()
+            raise
+
+    def process_request_thread(self, istek, adres):
+        try:
+            super().process_request_thread(istek, adres)
+        finally:
+            self.yer.release()
+
+    def handle_error(self, istek, adres):
+        print("istek hatasi:", type(sys.exception()).__name__, flush=True)   # IP ve içerik yazılmaz
+
+
+class Isleyici(BaseHTTPRequestHandler):
+    timeout = 10                # yarım bırakılan bağlantılar sunucuyu tutmasın
+
+    def version_string(self):
+        return "ks"             # kullanılan yazılımı ve sürümünü söyleme
+
+    def yanit(self, kod, govde, tur="application/json; charset=utf-8", nonce=None, onbellek="no-store"):
+        kaynak = f"'nonce-{nonce}'" if nonce else "'none'"
         self.send_response(kod)
-        self.send_header("Content-Type", tur)
-        self.send_header("Content-Length", str(len(govde)))
-        self.send_header("Cache-Control", "no-store")
-        self.send_header("X-Content-Type-Options", "nosniff")
-        self.send_header("X-Frame-Options", "DENY")
+        for ad, deger in {
+            "Content-Type": tur, "Content-Length": str(len(govde)), "Cache-Control": onbellek,
+            "Content-Security-Policy": f"default-src 'none'; script-src {kaynak}; style-src 'self' {kaynak if nonce else ''}; "
+                                       "font-src 'self'; img-src data:; connect-src 'self'; form-action 'self'; "
+                                       "base-uri 'none'; frame-ancestors 'none'",
+            "X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY", "Referrer-Policy": "no-referrer",
+            "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=(), screen-wake-lock=(self)",
+            "Cross-Origin-Opener-Policy": "same-origin", "Cross-Origin-Resource-Policy": "same-origin",
+        }.items():
+            self.send_header(ad, deger)
+        if YAYINDA:
+            self.send_header("Strict-Transport-Security", "max-age=31536000")
         self.end_headers()
         if self.command != "HEAD":
             self.wfile.write(govde)
 
     def js(self, kod, nesne):
-        self.yanit(kod, json.dumps(nesne, ensure_ascii=False).encode())
+        self.yanit(kod, json.dumps(nesne, ensure_ascii=False).encode("utf-8", "replace"))
+
+    def ziyaretci(self):
+        ip = self.client_address[0]
+        if YAYINDA:
+            ip = self.headers.get("CF-Connecting-IP") or ip
+        return hashlib.blake2b(ip.encode("utf-8", "replace"), key=TUZ, digest_size=12).digest()
 
     def do_GET(self):
-        if self.path.split("?")[0] == "/":
-            self.yanit(200, SAYFA.read_bytes(), "text/html; charset=utf-8")
-        elif self.path == "/universiteler.json":
+        yol = self.path.split("?")[0]
+        if yol == "/":
+            nonce = secrets.token_urlsafe(16)
+            sayfa = SAYFA.read_text(encoding="utf-8")
+            for etiket in ("script", "style"):
+                sayfa = sayfa.replace(f"<{etiket}>", f'<{etiket} nonce="{nonce}">', 1)
+            self.yanit(200, sayfa.encode(), "text/html; charset=utf-8", nonce)
+        elif yol == "/universiteler.json":
             self.yanit(200, OKUL_DOSYASI.read_bytes())
+        elif yol in YAZI_TIPLERI:
+            tur = "font/woff2" if yol.endswith("woff2") else "text/css; charset=utf-8"
+            self.yanit(200, YAZI_TIPLERI[yol].read_bytes(), tur, onbellek="public, max-age=604800")
         else:
             self.js(404, {"hata": "Sayfa yok."})
 
     do_HEAD = do_GET
 
     def do_POST(self):
+        self.close_connection = True
+        # Başka sitelerin, ziyaretçinin tarayıcısı üzerinden istek göndermesini engelle
+        if (self.headers.get_content_type() != "application/json"
+                or self.headers.get("Sec-Fetch-Site", "same-origin") != "same-origin"):
+            return self.js(403, {"hata": "Bu istek kabul edilmiyor."})
         try:
             uzunluk = int(self.headers.get("Content-Length", 0))
             if not 0 < uzunluk <= 4096:
@@ -349,27 +466,41 @@ class Isleyici(BaseHTTPRequestHandler):
             veri = json.loads(self.rfile.read(uzunluk))
             if not isinstance(veri, dict):
                 raise ValueError
-        except ValueError:
-            self.close_connection = True
+        except (ValueError, RecursionError):
             return self.js(400, {"hata": "İstek okunamadı."})
         try:
             with kilit:
-                anahtar = veri.get("anahtar")
-                k = kisiler.get(anahtar) if isinstance(anahtar, str) else None
-                if k:
-                    k["gorulme"] = time.time()
-                if self.path == "/api/otur":
-                    sonuc = otur(veri, k)
-                elif self.path not in EYLEMLER:
-                    return self.js(404, {"hata": "Böyle bir işlem yok."})
-                elif k is None:
-                    return self.js(401, {"hata": "Oturumun sona ermiş. Yeniden otur."})
-                else:
-                    EYLEMLER[self.path](veri, k)
-                    sonuc = gorunum(k)
-            self.js(200, sonuc)
+                kod, sonuc = self.isle(veri)
         except Hata as h:
-            self.js(422, {"hata": str(h)})
+            kod, sonuc = 422, {"hata": str(h)}
+        except Exception as h:
+            print("sunucu hatasi:", type(h).__name__, flush=True)
+            kod, sonuc = 500, {"hata": "Bir sorun oluştu. Yeniden dene."}
+        self.js(kod, sonuc)         # kilit bırakıldıktan sonra: yavaş bağlantı kimseyi bekletmez
+
+    def isle(self, veri):
+        cok_hizli = 429, {"hata": "Çok fazla istek geldi. Biraz bekleyip yeniden dene."}
+        ip = self.ziyaretci()
+        if not izin(kovalar, ("genel", ip), 200, 400):
+            return cok_hizli
+        anahtar = veri.get("anahtar")
+        k = kisiler.get(anahtar) if isinstance(anahtar, str) else None
+        if self.path != "/api/otur" and self.path not in EYLEMLER:
+            return 404, {"hata": "Böyle bir işlem yok."}
+        if k:
+            if not izin(kisi_kovalari, k["id"], 5, 25):
+                return cok_hizli
+            k["gorulme"] = time.time()
+        elif self.path != "/api/otur":
+            # Anahtar tahmin etmeyi yavaşlat
+            return (401, {"hata": "Masan kapandı ve bilgilerin silindi. Yeniden oturabilirsin."}) \
+                if izin(kovalar, ("tahmin", ip), 5, 60) else cok_hizli
+        if self.path == "/api/otur":
+            if not izin(kovalar, ("otur", ip), 1, 60):
+                return cok_hizli
+            return 200, otur(veri, k)
+        EYLEMLER[self.path](veri, k)
+        return 200, gorunum(k)
 
     def log_message(self, *a):
         pass
@@ -382,7 +513,8 @@ if __name__ == "__main__":
     p.add_argument("--hiz", type=float, default=1.0, help="deneme için zamanı hızlandır")
     a = p.parse_args()
     hiz = max(1.0, a.hiz)
-    sunucu = ThreadingHTTPServer(("0.0.0.0" if a.ag or "PORT" in os.environ else "127.0.0.1", a.port), Isleyici)
+    threading.Thread(target=surekli_supur, daemon=True).start()
+    sunucu = Sunucu(("0.0.0.0" if a.ag or "PORT" in os.environ else "127.0.0.1", a.port), Isleyici)
     print(f"Hazir: http://localhost:{a.port}", flush=True)
     try:
         sunucu.serve_forever()
