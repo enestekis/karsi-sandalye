@@ -176,6 +176,25 @@ def eslestir(k):
     calismaya_gec(m)
     for x in (a, k):
         x.update(durum="masada", masa=m)
+    masayi_say(k["okul_key"])
+
+
+masa_sayaci = {"gun": None, "sayi": 0}
+
+
+def masayi_say(okul_key):
+    """Her yeni masa için sunucu kaydına tek satır yazar; bunu yalnızca Render hesabının sahibi görür.
+
+    Sayı bellekte dursa sunucu uyuyunca kaybolurdu. Satırda okul, kişi ya da saat yoktur.
+    """
+    if okul_key.replace(" ", "").startswith("yayinkontrol"):
+        print("DENEME-MASASI (sayilmaz)", flush=True)
+        return
+    gun = time.strftime("%Y-%m-%d", time.gmtime(time.time() + 3 * 3600))      # Türkiye saati
+    if masa_sayaci["gun"] != gun:
+        masa_sayaci.update(gun=gun, sayi=0)
+    masa_sayaci["sayi"] += 1
+    print(f"YENI-MASA {gun} | sunucu acildigindan beri bugun {masa_sayaci['sayi']}. masa", flush=True)
 
 
 def rumuz_uret(haric=None):
