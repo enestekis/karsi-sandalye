@@ -181,6 +181,7 @@ dialog::backdrop { background: #14173ad9; }
 #oneriler { display: flex; flex-wrap: wrap; gap: .4rem; margin: .6rem 0; }
 #oneriler button { padding: .45rem .75rem; border: 0; border-radius: 20px; background: #dfe3fa; text-align: left; line-height: 1.25; cursor: pointer; }
 #oneriler button:hover { background: #cbd1f5; }
+#oneriler button[aria-pressed=true] { background: var(--murekkep); color: var(--kagit); }
 #son-bulusma { padding: .9rem 1rem; background: var(--isik); color: var(--murekkep); border-radius: 8px; overflow-wrap: anywhere; }
 #bulusma { overflow-wrap: anywhere; margin-top: 1rem; padding: .9rem 1rem; background: var(--isik); border-radius: 8px; }
 footer { padding: 0 1rem 1.5rem; width: min(680px, 100%); margin: 0 auto; color: #d5d8f7; font-size: .95rem; }
@@ -500,9 +501,17 @@ const bulusmaMetni = g => "İkiniz de tanışmak istediniz. "
 $("oneriler").append(...ONERILER.sort(() => Math.random() - .5).slice(0, 4).map(metin => {
   const b = document.createElement("button");
   b.type = "button"; b.textContent = metin;
-  b.onclick = () => { $("ipucu-metin").value = metin; ipucuKaydet(); };
+  b.onclick = () => { $("ipucu-metin").value = metin; ipucuDegisti(); };   // göndermek için Kaydet gerekir
   return b;
 }));
+function ipucuDurumu(g) {
+  const metin = $("ipucu-metin").value.trim();
+  for (const b of $("oneriler").children) b.setAttribute("aria-pressed", b.textContent === metin);
+  yaz("ipucu-durum", ipucuHata || (metin && metin !== kayitliIpucu ? "Henüz gönderilmedi. Göndermek için Kaydet’e dokun."
+    : !g.ipucum ? "Telefon numarası ve kullanıcı adı yazılamaz."
+    : g.tanisma ? "İpucun karşındakine gösteriliyor. Değiştirip yeniden kaydedebilirsin." : "İpucun hazır. Karşındaki yalnızca o da tanışmak isterse görecek."));
+}
+function ipucuDegisti() { ipucuHata = ""; ipucuDurumu(durum); }
 async function ipucuKaydet() {
   ipucuHata = "";
   const once = durum;
@@ -514,7 +523,7 @@ async function ipucuKaydet() {
   catch (h) { ipucuHata = h.message; yaz("ipucu-durum", ipucuHata); }
 }
 $("ipucu").onsubmit = e => { e.preventDefault(); ipucuKaydet(); };
-$("ipucu-metin").oninput = () => { ipucuHata = ""; };
+$("ipucu-metin").oninput = ipucuDegisti;
 
 let bildirimSuresi = 0;
 function bildirimAc(g) {
@@ -605,8 +614,7 @@ function oturumCiz(g) {
   yaz("oy-tanis", g.oy.tanis ? "Tanışma isteğini geri al" : "Tanışmak isterim");
   $("oy-tanis").setAttribute("aria-pressed", g.oy.tanis);
   if ((g.ipucum || "") !== kayitliIpucu) $("ipucu-metin").value = kayitliIpucu = g.ipucum || "";
-  yaz("ipucu-durum", ipucuHata || (!g.ipucum ? "Telefon numarası ve kullanıcı adı yazılamaz."
-    : g.tanisma ? "İpucun karşındakine gösteriliyor. Değiştirip yeniden kaydedebilirsin." : "İpucun hazır. Karşındaki yalnızca o da tanışmak isterse görecek."));
+  ipucuDurumu(g);
   $("bulusma").hidden = !g.tanisma;
   if (g.tanisma) yaz("bulusma", bulusmaMetni(g));
   pencereCiz(g);
