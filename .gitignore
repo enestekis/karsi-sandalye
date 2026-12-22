@@ -1,2 +1,7 @@
 __pycache__/
 .claude/
+.env*
+*.key
+*.pem
+aydinlatma-metni-taslak.md
+deneme_arkadasi.py

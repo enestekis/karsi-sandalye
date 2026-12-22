@@ -4,7 +4,7 @@
            python sunucu.py --ag     (aynı Wi-Fi'daki telefonlar da girebilir)
            python sunucu.py --hiz 60 (deneme: 25 dakika 25 saniyede geçer)
 
-Hiçbir şey diske ya da kayda yazılmaz. Bellektekiler de işi bitince en geç 10 dakikada silinir:
+Kullanıcıların yazdığı hiçbir şey diske ya da kayda yazılmaz; kayda yalnızca kurulan masa sayısı düşer. Bellektekiler de işi bitince en geç 10 dakikada silinir:
 mesajlar yazıldıktan, masa kapandıktan, bekleyen kişi görünmez olduktan 10 dakika sonra.
 """
 import argparse
