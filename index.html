@@ -93,8 +93,8 @@ fieldset { border: 0; padding: 0; min-width: 0; }
 .hata { color: var(--uyari); font-weight: 700; }
 
 /* İlk giriş rehberi: masanın küçük bir kopyası adım adım dolar */
-#rehber { margin: auto; padding: 0; border: 0; width: min(420px, calc(100% - 1.5rem)); max-height: calc(100% - 1.5rem); overflow-y: auto; border-radius: 14px; }
-#rehber::backdrop { background: #14173ad9; }
+dialog { margin: auto; padding: 0; border: 0; width: min(420px, calc(100% - 1.5rem)); max-height: calc(100% - 1.5rem); overflow-y: auto; border-radius: 14px; }
+dialog::backdrop { background: #14173ad9; }
 .mini { background: var(--zemin); padding: 1.1rem 1rem; display: grid; justify-items: center; }
 .mini i { width: 74px; height: 17px; background: #3f468f; border: 2px solid var(--masa-kenar); border-radius: 13px 13px 0 0; transition: background .5s; }
 .mini i:last-child { border-radius: 0 0 13px 13px; }
@@ -161,6 +161,13 @@ fieldset { border: 0; padding: 0; min-width: 0; }
 #panel-ac[aria-expanded=true] { background: #cbd1f5; border-color: var(--murekkep); }
 #yaz { display: flex; gap: .5rem; margin-top: .75rem; }
 #yaz input { flex: 1; min-width: 0; padding: .55rem .75rem; border: 2px solid #8f94bd; border-radius: 8px; background: #fff; }
+#pencere { padding: 1.35rem 1.25rem 1.1rem; }
+#pencere[open] { animation: belirir .28s cubic-bezier(.2,.8,.2,1); }
+@keyframes belirir { from { transform: translateY(18px) scale(.97); } }
+#pencere h2 { font-size: 1.6rem; outline: none; }
+#pencere-bilgi { margin-top: .4rem; }
+#es-ipucu { margin-top: 1rem; padding: 1.1rem 1rem; background: var(--isik); border-radius: 10px; font: 700 1.45rem/1.2 var(--baslik); text-align: center; overflow-wrap: anywhere; }
+#pencere-kapat { display: block; margin: .6rem auto 0; min-height: 44px; }
 #ipucu { margin-top: 1rem; padding-top: 1rem; border-top: 2px solid #dfe3fa; }
 #ipucu label { font-weight: 700; }
 .satir { display: flex; gap: .5rem; margin-top: .4rem; }
@@ -273,12 +280,7 @@ footer ul { padding-left: 1.2rem; display: grid; gap: .4rem; }
             <button class="dugme sade" data-oy="tanis" id="oy-tanis"></button></div>
           <p class="not" id="tanis-not">Tanışma isteğini karşındaki yalnızca o da isterse öğrenir.</p>
           <p id="bulusma" aria-live="polite" hidden></p>
-          <form id="ipucu" hidden>
-            <label for="ipucu-metin">Seni nasıl tanısın?</label>
-            <div class="satir"><input id="ipucu-metin" maxlength="120" autocomplete="off" placeholder="Kendi ipucunu yaz"><button class="dugme">Kaydet</button></div>
-            <div id="oneriler" role="group" aria-label="İpucu önerileri"></div>
-            <p class="not" id="ipucu-durum" aria-live="polite"></p>
-          </form>
+          <button class="baglanti" type="button" id="ipucu-ac" hidden></button>
         </div>
       </div>
     </section>
@@ -305,6 +307,18 @@ footer ul { padding-left: 1.2rem; display: grid; gap: .4rem; }
     <li>Her gün kaç masa kurulduğunu sayıyoruz. Bu sayımda okul, kişi ya da yazdığın bir şey yer almaz.</li>
     <li>Site, Render şirketinin Almanya'daki sunucusunda çalışır. Render, IP adresin gibi bağlantı bilgilerini kendi kurallarına göre işleyebilir.</li>
   </ul></details></footer>
+<dialog id="pencere" class="kagit" aria-labelledby="pencere-baslik">
+  <h2 id="pencere-baslik" tabindex="-1" autofocus></h2>
+  <p id="pencere-bilgi"></p>
+  <p id="es-ipucu" aria-live="polite" hidden></p>
+  <form id="ipucu">
+    <label for="ipucu-metin">Senin ipucun</label>
+    <div class="satir"><input id="ipucu-metin" maxlength="120" autocomplete="off" placeholder="Kendi ipucunu yaz"><button class="dugme">Kaydet</button></div>
+    <div id="oneriler" role="group" aria-label="İpucu önerileri"></div>
+    <p class="not" id="ipucu-durum" aria-live="polite"></p>
+  </form>
+  <button class="baglanti" type="button" id="pencere-kapat">Kapat</button>
+</dialog>
 <dialog id="rehber" class="kagit" aria-labelledby="rehber-baslik">
   <div class="mini" id="mini" data-adim="0" aria-hidden="true"><i></i><div><span class="saat">25:00</span><span class="balon sol">Nasıl gidiyor?</span><span class="balon sag">Az kaldı!</span></div><i></i></div>
   <div class="rehber-metin" aria-live="polite"><h2 id="rehber-baslik"></h2><p id="rehber-yazi"></p></div>
@@ -459,6 +473,7 @@ function ciz(g) {
   if (g.durum === "bekliyor")
     yaz("bekleme-bilgi", (g.okulda ? `${g.okul}: şu an ${g.okulda} kişi eşleşmiş çalışıyor.` : `${g.okul}: şu an başka çalışan yok. İlk oturan sensin.`)
       + (g.baska ? " Kimse gelmezse başka okullara da bakıyoruz." : ""));
+  if (!canli) { onceki = null; $("pencere").close(); }
   if (canli) oturumCiz(g);
   else if (masada) {
     yaz("son-baslik", g.evre === "ayrildi" ? "Karşındaki masadan kalktı" : "Mola bitti, masa boşaldı");
@@ -483,11 +498,31 @@ $("oneriler").append(...ONERILER.sort(() => Math.random() - .5).slice(0, 4).map(
 }));
 async function ipucuKaydet() {
   ipucuHata = "";
-  try { await iste("ipucu", { metin: $("ipucu-metin").value }); }
+  try { await iste("ipucu", { metin: $("ipucu-metin").value }); if (!durum.tanisma) $("pencere").close(); }
   catch (h) { ipucuHata = h.message; yaz("ipucu-durum", ipucuHata); }
 }
 $("ipucu").onsubmit = e => { e.preventDefault(); ipucuKaydet(); };
 $("ipucu-metin").oninput = () => { ipucuHata = ""; };
+
+// İpucu penceresi: tanışmak isteyince, istek karşılıklı olunca ve karşıdakinin ipucu gelince kendiliğinden açılır
+let onceki = null;   // sayfa yenilenince pencere yeniden açılmasın diye ilk durum yalnızca kaydedilir
+function pencereAc() { if (!$("pencere").open) $("pencere").showModal(); }
+function pencereCiz(g) {
+  const acik = g.evre === "mola" && (g.oy.tanis || g.tanisma);
+  yaz("pencere-baslik", g.tanisma ? "İkiniz de tanışmak istediniz!" : "Seni nasıl tanısın?");
+  yaz("pencere-bilgi", g.tanisma ? "Kütüphanenin danışma masasında buluşun. Karşındakini şöyle tanıyacaksın:"
+    : "Üzerinde ya da elinde kolay görünen bir şey yaz. Karşındaki bunu yalnızca o da tanışmak isterse görür.");
+  $("es-ipucu").hidden = !g.tanisma;
+  yaz("es-ipucu", g.es_ipucu || "Henüz ipucu yazmadı. Yazınca burada çıkacak.");
+  $("ipucu-ac").hidden = !acik;
+  yaz("ipucu-ac", g.tanisma ? "Buluşma penceresini aç" : g.ipucum ? `İpucun: ${g.ipucum} (değiştir)` : "İpucunu yaz");
+  if (!acik) $("pencere").close();
+  else if (onceki && (!onceki.tanis || g.tanisma && !onceki.tanisma || g.es_ipucu && g.es_ipucu !== onceki.es_ipucu)) pencereAc();
+  onceki = { tanis: g.oy.tanis, tanisma: g.tanisma, es_ipucu: g.es_ipucu };
+}
+$("ipucu-ac").onclick = pencereAc;
+$("pencere-kapat").onclick = () => $("pencere").close();
+$("pencere").onclick = e => { if (e.target === $("pencere")) $("pencere").close(); };
 
 // Sohbette emoji ve çıkartma. Dışarıdan görsel çekilmez, yalnızca çıkartmanın adı gönderilir.
 const CIKARTMALAR = { selam: ["👋", "Selam!"], kahve: ["☕", "Kahve molası"], kitap: ["📚", "Kitaplara gömüldüm"], beyin: ["🤯", "Beynim yandı"],
@@ -545,12 +580,12 @@ function oturumCiz(g) {
   $("oy-tanis").hidden = $("tanis-not").hidden = g.tanisma || g.baska_okul;   // farklı okulda buluşma yok
   yaz("oy-tanis", g.oy.tanis ? "Tanışma isteğini geri al" : "Tanışmak isterim");
   $("oy-tanis").setAttribute("aria-pressed", g.oy.tanis);
-  $("ipucu").hidden = !g.oy.tanis;
   if ((g.ipucum || "") !== kayitliIpucu) $("ipucu-metin").value = kayitliIpucu = g.ipucum || "";
   yaz("ipucu-durum", ipucuHata || (!g.ipucum ? "Telefon numarası ve kullanıcı adı yazılamaz."
     : g.tanisma ? "İpucun karşındakine gösteriliyor. Değiştirip yeniden kaydedebilirsin." : "İpucun hazır. Karşındaki yalnızca o da tanışmak isterse görecek."));
   $("bulusma").hidden = !g.tanisma;
   if (g.tanisma) yaz("bulusma", bulusmaMetni(g));
+  pencereCiz(g);
   const iz = JSON.stringify(g.mesajlar);
   if (iz !== mesajIzi) {
     mesajIzi = iz;
