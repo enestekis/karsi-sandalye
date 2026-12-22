@@ -440,6 +440,16 @@ YAZI_TIPLERI = {f"/yazi/{y.name}": y for y in Path(__file__).with_name("yazi").i
 YAYINDA = "RENDER" in os.environ       # yalnızca orada vekil sunucunun başlıklarına güvenilir
 
 
+@lru_cache(4)
+def sayfa_surumu(_degisme):
+    return hashlib.sha256(SAYFA.read_bytes().replace(b"\r\n", b"\n")).hexdigest()[:12]
+
+
+def surum():
+    """Sayfanın içeriğinden çıkan kısa kod; açık sekmeler yeni sürümü bununla anlar."""
+    return sayfa_surumu(SAYFA.stat().st_mtime)
+
+
 @lru_cache(64)
 def oku(dosya, _degisme):
     """Dosyanın içeriği, sıkıştırılmışı ve başlıkları."""
@@ -447,7 +457,7 @@ def oku(dosya, _degisme):
     csp, onbellek = "default-src 'none'; frame-ancestors 'none'", "public, max-age=604800"
     if dosya == SAYFA:
         # Yalnızca sayfanın kendi kodu çalışsın: içeriğinin özeti tarayıcıya bildirilir
-        ham = ham.replace(b"\r\n", b"\n")
+        ham = ham.replace(b"\r\n", b"\n").replace(b'name="surum" content=""', f'name="surum" content="{surum()}"'.encode(), 1)
         ozet = {e: "'sha256-" + base64.b64encode(hashlib.sha256(
             ham.split(f"<{e}>".encode(), 1)[1].split(f"</{e}>".encode(), 1)[0]).digest()).decode() + "'"
             for e in ("script", "style")}
@@ -502,7 +512,7 @@ class Isleyici(BaseHTTPRequestHandler):
                 return                      # kota bitti: tek bayt bile gönderme
         self.send_response(kod)
         basliklar = {"Content-Type": tur, "Content-Length": str(len(govde)), "Cache-Control": onbellek,
-                     "Content-Security-Policy": csp, "X-Content-Type-Options": "nosniff"}
+                     "Content-Security-Policy": csp, "X-Content-Type-Options": "nosniff", "X-Surum": surum()}
         if sikisik:
             basliklar["Content-Encoding"] = "gzip"
         if tur.startswith("text/html"):
@@ -536,7 +546,9 @@ class Isleyici(BaseHTTPRequestHandler):
         with kilit:
             if not izin(dosya_kovalari, self.ziyaretci(), 20_000, 20e6, len(sikisik or ham) + YANIT_EKI):
                 return
-        if dosya:
+        if yol == "/surum":
+            self.js(200, {})                # sürüm başlıkta
+        elif dosya:
             self.yanit(200, ham, tur, csp, onbellek, sikisik)
         else:
             self.js(404, {"hata": "Sayfa yok."})

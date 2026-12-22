@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="surum" content="">
 <title>Karşı Sandalye</title>
 <meta name="description" content="Kütüphanede yalnız çalışma. Okulundan biriyle anonim olarak aynı masaya otur.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23262b61'/><circle cx='16' cy='16' r='9' fill='%23ffd66b'/></svg>">
@@ -433,6 +434,7 @@ async function iste(yol, veri = {}) {
   try {
     r = await fetch("/api/" + yol, { method: "POST", signal: AbortSignal.timeout(12000), headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...veri, anahtar }) });
     g = await r.json();
+    surumBak(r);
   } catch { $("baglanti-yok").hidden = false; throw new Error("Sunucuya ulaşılamadı. Bağlantını kontrol edip yeniden dene."); }
   finally { yolda--; }
   $("baglanti-yok").hidden = true;
@@ -444,6 +446,23 @@ async function iste(yol, veri = {}) {
   if (!r.ok) throw new Error(g.hata);
   if (g.anahtar) depo.setItem("anahtar", anahtar = g.anahtar);
   if (no > cizilen) { cizilen = no; ciz(g); }   // geciken eski yanıtlar ekranı geri almasın
+}
+
+// Site güncellenince açık kalmış sayfa kendini yeniler; masadayken ya da form doluyken asla
+const SURUM = document.querySelector("meta[name=surum]").content;
+let eskidi = false, surumSorgusu = 0;
+const surumBak = r => { const s = r.headers.get("X-Surum"); if (s && SURUM) eskidi = s !== SURUM; };
+function gerekirseYenile() {
+  if (!eskidi || performance.now() < 60000) return;      // yeni açılmış sayfa üst üste yenilenmesin
+  const f = $("form").elements;
+  const bos = durum.durum === "disarida" && !f.okul.value && !f.ders.value && !f.hedef.value
+    && !$("form").contains(document.activeElement) && !$("rehber").open;
+  if (bos || durum.durum === "bekliyor") location.reload();   // bekleyen kişi anahtarıyla sırasına döner
+}
+function surumSor() {      // yalnızca sekmeye geri dönülünce; sürekli sorup sunucuyu uyanık tutmaz
+  if (document.visibilityState !== "visible" || anahtar || performance.now() - surumSorgusu < 60000) return;
+  surumSorgusu = performance.now();
+  fetch("/surum", { signal: AbortSignal.timeout(70000) }).then(r => { surumBak(r); gerekirseYenile(); }).catch(() => {});
 }
 const eylem = (yol, veri) => iste(yol, veri).catch(() => anahtar && iste("durum").catch(() => {}));
 
@@ -490,6 +509,7 @@ function ciz(g) {
     if (g.tanisma) yaz("son-bulusma", bulusmaMetni(g));
   }
   tikla();
+  gerekirseYenile();
 }
 
 const ONERILER = ["Elimde ters tuttuğum bir defter var", "Kalemimi kulağımın arkasına taktım", "Elimde kapağı açık bir kalem var",
@@ -649,8 +669,8 @@ function sorguArasi() {
 }
 setInterval(() => { if (Date.now() - sonEsitleme >= sorguArasi()) esitle(); }, 500);
 // Kilit açılınca, uygulamaya dönünce ya da internet gelince beklemeden eşitle
-document.addEventListener("visibilitychange", () => { ekraniAyarla(); if (document.visibilityState === "visible") esitle(); });
-addEventListener("pageshow", esitle);
+document.addEventListener("visibilitychange", () => { ekraniAyarla(); if (document.visibilityState === "visible") { esitle(); surumSor(); } });
+addEventListener("pageshow", () => { esitle(); surumSor(); });
 addEventListener("online", esitle);
 
 async function otur() {
