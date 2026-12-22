@@ -37,6 +37,7 @@ EN_COK_KISI = 5000
 MESAJ_ARASI = 0.7           # saniye
 SINYALLER = {"devam", "zor", "az", "bitti"}
 OYLAR = {"mola", "tur", "tanis"}
+CIKARTMALAR = {"selam", "kahve", "kitap", "beyin", "dayan", "uyku", "helal", "basardik"}
 
 SIFATLAR = ["Uykusuz", "Sakin", "Dalgın", "İnatçı", "Meraklı", "Kahveli", "Sessiz",
             "Azimli", "Gözlüklü", "Telaşsız", "Düşünceli", "Gececi"]
@@ -98,12 +99,19 @@ ADRES = re.compile(r"@\s*\w|https?:|www\.|\b(t|wa)\.me\b|\w\.(com|net|org|gg|edu
 HESAP = re.compile(r"\w_|_\w|[^\W\d_]{2,}\d{2,}|[^\W\d_]{2,}\.[^\W\d_]{2,}")
 
 
+def duz(metin):
+    """Süslü yazımları sadeleştirir: emoji rakamlar (5️⃣) rakama, araya konan emojiler boşluğa döner."""
+    metin = "".join(c for c in unicodedata.normalize("NFKC", metin)
+                    if unicodedata.category(c) not in ("Cf", "Me") and not "\ufe00" <= c <= "\ufe0f")
+    return "".join(" " if unicodedata.category(c) in ("So", "Sk") else c for c in metin)
+
+
 def iletisim_var(metin, siki=False):
     """Telefon numarası, sosyal medya ya da adres içeriyor mu?
 
     siki: kullanıcı adına benzeyen sözcükleri de (ali_34, ali.veli) yakalar.
     """
-    metin = "".join(c for c in unicodedata.normalize("NFKC", metin) if unicodedata.category(c) != "Cf")
+    metin = duz(metin)
     if ADRES.search(metin) or PLATFORM.search(sade(metin)) or (siki and HESAP.search(metin)):
         return True
     if re.search(r"\d{7}", metin):
@@ -352,21 +360,24 @@ def mesaj(veri, k):
     m = masa_al(k, "mola")
     if not m["sohbet"]:
         raise Hata("Bu masa sessiz, sohbet kapalı.")
-    metin = iletisimsiz(temiz(veri, "metin", 300))
+    cikartma = secim(veri, "cikartma", CIKARTMALAR)
+    if veri.get("cikartma") is not None and cikartma is None:
+        raise Hata("Bilinmeyen çıkartma.")
+    metin = "" if cikartma else iletisimsiz(temiz(veri, "metin", 300))
     # Numarayı parça parça göndermeyi de yakala: "0532", "123", "4567"
-    parcalar = [metin]
+    parcalar = [duz(metin)]
     yalniz_sayi = re.compile(r"[\d\s.()/+*-]+").fullmatch
-    for x in reversed([x["metin"] for x in m["mesajlar"] if x["kim"] == k["id"]]):
-        if not (yalniz_sayi(metin) and yalniz_sayi(x)):
+    for x in reversed([duz(x["metin"]) for x in m["mesajlar"] if x["kim"] == k["id"] and not x["cikartma"]]):
+        if not (yalniz_sayi(parcalar[-1]) and yalniz_sayi(x)):
             break
         parcalar.insert(0, x)
     if len(parcalar) > 1:
         iletisimsiz(" ".join(parcalar))
-    if metin and time.time() - k.get("son_mesaj", 0) < MESAJ_ARASI:
+    if (metin or cikartma) and time.time() - k.get("son_mesaj", 0) < MESAJ_ARASI:
         raise Hata("Çok hızlı yazıyorsun.")
-    if metin:
+    if metin or cikartma:
         k["son_mesaj"] = time.time()
-        m["mesajlar"] = (m["mesajlar"] + [{"kim": k["id"], "metin": metin, "an": time.time()}])[-100:]
+        m["mesajlar"] = (m["mesajlar"] + [{"kim": k["id"], "metin": metin, "cikartma": cikartma, "an": time.time()}])[-100:]
 
 
 def ipucu(veri, k):
@@ -410,7 +421,7 @@ def gorunum(k):
                  es={"rumuz": e["rumuz"], "okul": e["okul"] if m["baska_okul"] else None, "ders": e["ders"], "hedef": e["hedef"],
                      "ekranda": aktif_mi(e), "sinyal": s.get(e["id"], {}).get("ad")} if acik else None,
                  benim_sinyal=s.get(k["id"], {}).get("ad"),
-                 mesajlar=[{"ben": x["kim"] == k["id"], "metin": x["metin"]} for x in m["mesajlar"]],
+                 mesajlar=[{"ben": x["kim"] == k["id"], "metin": x["metin"], "cikartma": x["cikartma"]} for x in m["mesajlar"]],
                  oy={"mola": k["id"] in o["mola"], "es_mola": e["id"] in o["mola"],
                      "tur": k["id"] in o["tur"], "es_tur": e["id"] in o["tur"],
                      # Karşı tarafın tanışma isteği yalnızca karşılıklıysa görünür

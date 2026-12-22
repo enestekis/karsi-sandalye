@@ -44,7 +44,7 @@ main { padding: 0 clamp(.75rem, 4vw, 2.5rem) 1.5rem; display: grid; place-items:
 .masa {
   position: relative; overflow: hidden; background: var(--masa); border: 3px solid var(--masa-kenar);
   border-bottom-width: 12px; border-radius: 30px; padding: clamp(1.25rem, 4vw, 3.25rem);
-  min-height: 560px; display: grid; align-items: center;
+  min-height: 560px; display: grid; grid-template-columns: minmax(0, 1fr); align-items: center;
 }
 .masa::before {
   content: ""; position: absolute; left: 50%; top: 50%; width: 900px; aspect-ratio: 1; border-radius: 50%;
@@ -122,7 +122,7 @@ fieldset { border: 0; padding: 0; min-width: 0; }
 @keyframes kirp { 50% { opacity: .25; } }
 
 /* Oturum */
-#oturum { display: grid; justify-items: center; gap: 1.5rem; }
+#oturum { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 1.5rem; }
 .kisi { width: min(560px, 100%); padding: 1rem 1.25rem; }
 .kisi strong { font: 700 1.3rem var(--baslik); }
 .kisi p { overflow-wrap: anywhere; }
@@ -132,9 +132,33 @@ fieldset { border: 0; padding: 0; min-width: 0; }
 #sayac { font: 700 clamp(5rem, 17vw, 9rem)/.95 var(--baslik); font-variant-numeric: tabular-nums lining-nums; letter-spacing: -.04em; }
 .dizi { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .85rem; }
 #sohbet { margin-top: 1rem; }
-#mesajlar { list-style: none; padding: 0; max-height: 210px; overflow-y: auto; display: grid; gap: .4rem; }
+#mesajlar { list-style: none; padding: 0; max-height: 250px; overflow-y: auto; display: grid; gap: .4rem; }
 #mesajlar li { justify-self: start; max-width: 85%; padding: .4rem .75rem; background: #dfe3fa; border-radius: 10px 10px 10px 2px; overflow-wrap: anywhere; }
 #mesajlar li.ben { justify-self: end; background: var(--murekkep); color: var(--kagit); border-radius: 10px 10px 2px 10px; }
+#mesajlar li.iri { background: none; padding: 0 .2rem; font-size: 2.4rem; line-height: 1.25; }
+#mesajlar li.cikartma { background: none; padding: 0; }
+/* Çıkartmalar: hareketli, dosya indirmeyen küçük kartlar */
+.cik { display: grid; justify-items: center; gap: .15rem; width: 116px; padding: .7rem .4rem .5rem; border-radius: 14px; background: var(--isik); color: var(--murekkep); font: 700 .9rem/1.15 var(--baslik); text-align: center; }
+.cik b { font: 400 2.7rem/1.15 "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif; animation: ziplar 1.1s ease-in-out infinite; }
+.cik.selam b { animation: sallar .9s ease-in-out infinite; transform-origin: 70% 80%; }
+.cik.beyin { background: #ffc2b0; } .cik.beyin b { animation: titrer .28s linear infinite; }
+.cik.dayan { background: #a9e5cf; } .cik.dayan b, .cik.helal b { animation: atar .8s ease-in-out infinite; }
+.cik.uyku { background: #cbd1f5; } .cik.uyku b { animation: suzulur 2.6s ease-in-out infinite; }
+.cik.kitap { background: #a9e5cf; } .cik.kahve b { animation: suzulur 1.9s ease-in-out infinite; }
+@keyframes ziplar { 40% { transform: translateY(-9px) scale(1.06, .97); } 70% { transform: scale(1.08, .92); } }
+@keyframes sallar { 25% { transform: rotate(18deg); } 75% { transform: rotate(-14deg); } }
+@keyframes titrer { 25% { transform: translate(2px, -2px) rotate(3deg); } 75% { transform: translate(-2px, 1px) rotate(-3deg); } }
+@keyframes atar { 50% { transform: scale(1.2); } }
+@keyframes suzulur { 30% { transform: rotate(-9deg); } 70% { transform: translateY(-4px) rotate(9deg); } }
+#panel { margin-top: .6rem; padding: .6rem; background: #e9ecfc; border-radius: 10px; }
+#cikartmalar { display: flex; gap: .5rem; overflow-x: auto; margin-bottom: .5rem; scrollbar-width: none; }
+@media (pointer: fine) and (min-width: 521px) { #cikartmalar { flex-wrap: wrap; justify-content: center; } }
+#cikartmalar button { flex: none; padding: 0; border: 0; border-radius: 14px; background: none; cursor: pointer; }
+#emojiler { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); max-height: 142px; overflow-y: auto; scrollbar-width: thin; }
+#emojiler button { height: 44px; padding: 0; border: 0; border-radius: 8px; background: none; font-size: 1.5rem; cursor: pointer; }
+#emojiler button:hover { background: #cbd1f5; }
+#panel-ac { flex: none; width: 46px; padding: 0; border: 2px solid #8f94bd; border-radius: 8px; background: #fff; font-size: 1.35rem; cursor: pointer; }
+#panel-ac[aria-expanded=true] { background: #cbd1f5; border-color: var(--murekkep); }
 #yaz { display: flex; gap: .5rem; margin-top: .75rem; }
 #yaz input { flex: 1; min-width: 0; padding: .55rem .75rem; border: 2px solid #8f94bd; border-radius: 8px; background: #fff; }
 #ipucu { margin-top: 1rem; padding-top: 1rem; border-top: 2px solid #dfe3fa; }
@@ -241,7 +265,8 @@ footer ul { padding-left: 1.2rem; display: grid; gap: .4rem; }
         <div id="mola-alani">
           <p id="mola-bilgi"></p>
           <div id="sohbet"><ul id="mesajlar" aria-live="polite"></ul>
-            <form id="yaz"><input maxlength="300" autocomplete="off" aria-label="Mesajın" placeholder="Mesaj yaz"><button class="dugme">Gönder</button></form>
+            <form id="yaz"><input maxlength="300" autocomplete="off" aria-label="Mesajın" placeholder="Mesaj yaz"><button type="button" id="panel-ac" aria-label="Emoji ve çıkartma" aria-expanded="false" aria-controls="panel">🙂</button><button class="dugme">Gönder</button></form>
+            <div id="panel" hidden><div id="cikartmalar" role="group" aria-label="Çıkartmalar"></div><div id="emojiler" role="group" aria-label="Emojiler"></div></div>
             <p class="hata" id="sohbet-hata" role="alert" hidden></p></div>
           <div class="dizi">
             <button class="dugme" data-oy="tur" id="oy-tur"></button>
@@ -464,6 +489,44 @@ async function ipucuKaydet() {
 $("ipucu").onsubmit = e => { e.preventDefault(); ipucuKaydet(); };
 $("ipucu-metin").oninput = () => { ipucuHata = ""; };
 
+// Sohbette emoji ve çıkartma. Dışarıdan görsel çekilmez, yalnızca çıkartmanın adı gönderilir.
+const CIKARTMALAR = { selam: ["👋", "Selam!"], kahve: ["☕", "Kahve molası"], kitap: ["📚", "Kitaplara gömüldüm"], beyin: ["🤯", "Beynim yandı"],
+  dayan: ["💪", "Dayan, az kaldı"], uyku: ["😴", "Uykum geldi"], helal: ["👏", "Helal olsun"], basardik: ["🎉", "Başardık!"] };
+const EMOJILER = "😀 😂 🤣 😊 😍 😎 🤓 🤔 😅 🙃 😭 😩 😴 🥱 🤯 😱 🥳 😇 👍 👎 👏 🙌 🙏 💪 👋 🤝 ✌️ 🤞 ❤️ 🔥 ✨ 🎉 💯 ☕ 🍵 🍪 🍕 📚 📝 💻 🧠 ⏰ 🎧 🐱 🦉 🌙".split(" ");
+const YALNIZ_EMOJI = /^(?:[\p{Extended_Pictographic}\p{Emoji_Modifier}\u200d\ufe0f]\s?){1,8}$/u;
+function cikartmaCiz(ad) {
+  const kart = document.createElement("span"), resim = document.createElement("b");
+  kart.className = "cik " + ad; resim.textContent = CIKARTMALAR[ad][0]; resim.ariaHidden = "true";
+  kart.append(resim, CIKARTMALAR[ad][1]);
+  return kart;
+}
+function mesajSatiri(m) {
+  const li = document.createElement("li"), cikartma = Object.hasOwn(CIKARTMALAR, m.cikartma || "");
+  if (cikartma) li.append(cikartmaCiz(m.cikartma)); else li.textContent = m.metin;
+  li.classList.toggle("cikartma", cikartma); li.classList.toggle("iri", !cikartma && YALNIZ_EMOJI.test(m.metin));
+  li.classList.toggle("ben", m.ben);
+  return li;
+}
+function panelAc(acik) { $("panel").hidden = !acik; $("panel-ac").setAttribute("aria-expanded", acik); }
+const sohbetHatasi = h => { yaz("sohbet-hata", h.message); $("sohbet-hata").hidden = false; };
+$("panel-ac").onclick = () => panelAc($("panel").hidden);
+$("cikartmalar").append(...Object.keys(CIKARTMALAR).map(ad => {
+  const b = document.createElement("button");
+  b.type = "button"; b.append(cikartmaCiz(ad));
+  b.onclick = () => iste("mesaj", { cikartma: ad }).then(() => { panelAc(false); $("sohbet-hata").hidden = true; }).catch(sohbetHatasi);
+  return b;
+}));
+$("emojiler").append(...EMOJILER.map(emoji => {
+  const b = document.createElement("button");
+  b.type = "button"; b.textContent = emoji;
+  b.onclick = () => {   // imlecin olduğu yere ekler; telefonda klavyeyi açmaz
+    const i = $("yaz").querySelector("input");
+    if (i.value.length + emoji.length <= i.maxLength) i.setRangeText(emoji, i.selectionStart, i.selectionEnd, "end");
+    if (!telefon) i.focus();
+  };
+  return b;
+}));
+
 function oturumCiz(g) {
   bitis = Date.now() + g.kalan * 1000;
   const e = g.es, mola = g.evre === "mola";
@@ -491,7 +554,7 @@ function oturumCiz(g) {
   const iz = JSON.stringify(g.mesajlar);
   if (iz !== mesajIzi) {
     mesajIzi = iz;
-    $("mesajlar").replaceChildren(...g.mesajlar.map(m => { const li = document.createElement("li"); li.textContent = m.metin; if (m.ben) li.className = "ben"; return li; }));
+    $("mesajlar").replaceChildren(...g.mesajlar.map(mesajSatiri));
     $("mesajlar").scrollTop = 1e6;
   }
 }
@@ -539,8 +602,8 @@ $("yeniden").onclick = otur;
 $("yaz").onsubmit = e => {
   e.preventDefault();
   const i = e.target.querySelector("input"), metin = i.value.trim();
-  if (metin) iste("mesaj", { metin }).then(() => { i.value = ""; $("sohbet-hata").hidden = true; })
-    .catch(h => { yaz("sohbet-hata", h.message); $("sohbet-hata").hidden = false; });
+  if (metin) iste("mesaj", { metin }).then(() => { i.value = ""; $("sohbet-hata").hidden = true; panelAc(false); })
+    .catch(sohbetHatasi);
 };
 $("yaz").querySelector("input").oninput = () => { $("sohbet-hata").hidden = true; };
 document.querySelectorAll("[data-oy]").forEach(b => b.onclick = () => eylem("oy", { ad: b.dataset.oy }));
