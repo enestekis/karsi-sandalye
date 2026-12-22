@@ -164,6 +164,12 @@ dialog::backdrop { background: #14173ad9; }
 #pencere { padding: 1.35rem 1.25rem 1.1rem; }
 #pencere[open] { animation: belirir .28s cubic-bezier(.2,.8,.2,1); }
 @keyframes belirir { from { transform: translateY(18px) scale(.97); } }
+#bildirim { position: fixed; z-index: 10; inset: 0; margin: auto; width: min(300px, calc(100% - 3rem)); height: fit-content; padding: 1.2rem 1.1rem; border: 0; border-radius: 16px; text-align: center; box-shadow: 0 18px 50px #0b0d2a99, 0 0 0 100vmax #14173a99; cursor: pointer; animation: firlar .38s cubic-bezier(.2,1.5,.4,1); }
+#bildirim::before { content: ""; position: fixed; inset: -100vmax; z-index: -1; }   /* dışına dokunmak da kapatır, alttaki düğmeye geçmez */
+#bildirim strong { display: block; font: 700 1.35rem/1.2 var(--baslik); }
+#bildirim span { display: block; margin: .7rem 0; padding: .6rem .8rem; background: var(--isik); border-radius: 10px; font-weight: 700; overflow-wrap: anywhere; }
+#bildirim small { display: block; color: var(--soluk); font-size: .95rem; line-height: 1.35; }
+@keyframes firlar { from { transform: scale(.55); } }
 #pencere h2 { font-size: 1.6rem; outline: none; }
 #pencere-bilgi { margin-top: .4rem; }
 #es-ipucu { margin-top: 1rem; padding: 1.1rem 1rem; background: var(--isik); border-radius: 10px; font: 700 1.45rem/1.2 var(--baslik); text-align: center; overflow-wrap: anywhere; }
@@ -319,6 +325,7 @@ footer ul { padding-left: 1.2rem; display: grid; gap: .4rem; }
   </form>
   <button class="baglanti" type="button" id="pencere-kapat">Kapat</button>
 </dialog>
+<button type="button" id="bildirim" class="kagit" hidden><strong id="bildirim-baslik"></strong><span id="bildirim-ipucu"></span><small id="bildirim-not"></small></button>
 <dialog id="rehber" class="kagit" aria-labelledby="rehber-baslik">
   <div class="mini" id="mini" data-adim="0" aria-hidden="true"><i></i><div><span class="saat">25:00</span><span class="balon sol">Nasıl gidiyor?</span><span class="balon sag">Az kaldı!</span></div><i></i></div>
   <div class="rehber-metin" aria-live="polite"><h2 id="rehber-baslik"></h2><p id="rehber-yazi"></p></div>
@@ -473,7 +480,7 @@ function ciz(g) {
   if (g.durum === "bekliyor")
     yaz("bekleme-bilgi", (g.okulda ? `${g.okul}: şu an ${g.okulda} kişi eşleşmiş çalışıyor.` : `${g.okul}: şu an başka çalışan yok. İlk oturan sensin.`)
       + (g.baska ? " Kimse gelmezse başka okullara da bakıyoruz." : ""));
-  if (!canli) { onceki = null; $("pencere").close(); }
+  if (!canli) { onceki = null; $("pencere").close(); bildirimKapat(); }
   if (canli) oturumCiz(g);
   else if (masada) {
     yaz("son-baslik", g.evre === "ayrildi" ? "Karşındaki masadan kalktı" : "Mola bitti, masa boşaldı");
@@ -488,7 +495,7 @@ const ONERILER = ["Elimde ters tuttuğum bir defter var", "Kalemimi kulağımın
   "Elimde bir silgi tutuyorum", "Elimde ikiye katlanmış boş bir kâğıt var", "Çantam sağ omzumda", "Kulaklığım boynumda",
   "Elimde bir su şişesi var", "Kitabımı göğsüme yasladım", "Kolumda bir lastik toka var"];
 let kayitliIpucu = "", ipucuHata = "";
-const bulusmaMetni = g => "İkiniz de tanışmak istediniz. Kütüphanenin danışma masasında buluşun. "
+const bulusmaMetni = g => "İkiniz de tanışmak istediniz. "
   + (g.es_ipucu ? `Karşındakinin ipucu: ${g.es_ipucu}` : "Karşındaki henüz ipucu yazmadı.");
 $("oneriler").append(...ONERILER.sort(() => Math.random() - .5).slice(0, 4).map(metin => {
   const b = document.createElement("button");
@@ -498,25 +505,42 @@ $("oneriler").append(...ONERILER.sort(() => Math.random() - .5).slice(0, 4).map(
 }));
 async function ipucuKaydet() {
   ipucuHata = "";
-  try { await iste("ipucu", { metin: $("ipucu-metin").value }); if (!durum.tanisma) $("pencere").close(); }
+  const once = durum;
+  try {
+    await iste("ipucu", { metin: $("ipucu-metin").value });
+    // Aynı anda karşıdakinin ipucu geldiyse büyük pencere onu göstersin diye açık kalır
+    if (durum.evre === "mola" && durum.tanisma === once.tanisma && durum.es_ipucu === once.es_ipucu) { $("pencere").close(); bildirimAc(durum); }
+  }
   catch (h) { ipucuHata = h.message; yaz("ipucu-durum", ipucuHata); }
 }
 $("ipucu").onsubmit = e => { e.preventDefault(); ipucuKaydet(); };
 $("ipucu-metin").oninput = () => { ipucuHata = ""; };
 
+let bildirimSuresi = 0;
+function bildirimAc(g) {
+  yaz("bildirim-baslik", g.tanisma ? "İpucun gönderildi" : "İpucun kaydedildi");
+  yaz("bildirim-ipucu", g.ipucum);
+  yaz("bildirim-not", g.tanisma ? "Karşındakinin ekranında açılacak." : "Karşındaki bunu yalnızca o da tanışmak isterse görecek.");
+  $("bildirim").hidden = false; $("bildirim").focus({ focusVisible: false });
+  clearTimeout(bildirimSuresi); bildirimSuresi = setTimeout(bildirimKapat, 5000);
+}
+function bildirimKapat() { clearTimeout(bildirimSuresi); $("bildirim").hidden = true; }
+$("bildirim").onclick = bildirimKapat;
+$("bildirim").onkeydown = e => { if (e.key === "Escape") bildirimKapat(); };
+
 // İpucu penceresi: tanışmak isteyince, istek karşılıklı olunca ve karşıdakinin ipucu gelince kendiliğinden açılır
 let onceki = null;   // sayfa yenilenince pencere yeniden açılmasın diye ilk durum yalnızca kaydedilir
-function pencereAc() { if (!$("pencere").open) $("pencere").showModal(); }
+function pencereAc() { bildirimKapat(); if (!$("pencere").open) $("pencere").showModal(); }
 function pencereCiz(g) {
   const acik = g.evre === "mola" && (g.oy.tanis || g.tanisma);
   yaz("pencere-baslik", g.tanisma ? "İkiniz de tanışmak istediniz!" : "Seni nasıl tanısın?");
-  yaz("pencere-bilgi", g.tanisma ? "Kütüphanenin danışma masasında buluşun. Karşındakini şöyle tanıyacaksın:"
+  yaz("pencere-bilgi", g.tanisma ? "Karşındakini şöyle tanıyacaksın:"
     : "Üzerinde ya da elinde kolay görünen bir şey yaz. Karşındaki bunu yalnızca o da tanışmak isterse görür.");
   $("es-ipucu").hidden = !g.tanisma;
   yaz("es-ipucu", g.es_ipucu || "Henüz ipucu yazmadı. Yazınca burada çıkacak.");
   $("ipucu-ac").hidden = !acik;
   yaz("ipucu-ac", g.tanisma ? "Buluşma penceresini aç" : g.ipucum ? `İpucun: ${g.ipucum} (değiştir)` : "İpucunu yaz");
-  if (!acik) $("pencere").close();
+  if (!acik) { $("pencere").close(); bildirimKapat(); }
   else if (onceki && (!onceki.tanis || g.tanisma && !onceki.tanisma || g.es_ipucu && g.es_ipucu !== onceki.es_ipucu)) pencereAc();
   onceki = { tanis: g.oy.tanis, tanisma: g.tanisma, es_ipucu: g.es_ipucu };
 }
