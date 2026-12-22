@@ -92,6 +92,28 @@ fieldset { border: 0; padding: 0; min-width: 0; }
 .baglanti { background: none; border: 0; padding: .4rem 0; text-decoration: underline; text-underline-offset: .2em; cursor: pointer; }
 .hata { color: var(--uyari); font-weight: 700; }
 
+/* İlk giriş rehberi: masanın küçük bir kopyası adım adım dolar */
+#rehber { margin: auto; padding: 0; border: 0; width: min(420px, calc(100% - 1.5rem)); max-height: calc(100% - 1.5rem); overflow-y: auto; border-radius: 14px; }
+#rehber::backdrop { background: #14173ad9; }
+.mini { background: var(--zemin); padding: 1.1rem 1rem; display: grid; justify-items: center; }
+.mini i { width: 74px; height: 17px; background: #3f468f; border: 2px solid var(--masa-kenar); border-radius: 13px 13px 0 0; transition: background .5s; }
+.mini i:last-child { border-radius: 0 0 13px 13px; }
+.mini div { position: relative; overflow: hidden; width: min(230px, 100%); height: 112px; background: var(--masa); border: 2px solid var(--masa-kenar); border-bottom-width: 6px; border-radius: 14px; display: grid; place-items: center; font: 700 2.1rem var(--baslik); }
+.mini div::before { content: ""; position: absolute; inset: 0; margin: auto; width: 210px; height: 210px; top: -50px; left: 8px; border-radius: 50%; background: radial-gradient(circle, var(--isik) 0 40%, #ffd66b00 72%); opacity: 0; transition: opacity .6s; }
+.mini span { position: absolute; opacity: 0; transition: opacity .4s; color: var(--murekkep); }
+.mini .balon { font: 400 .95rem/1.3 "Atkinson Hyperlegible", Verdana, sans-serif; padding: .3rem .7rem; }
+.mini .sol { left: 14px; top: 18px; background: #fff; border-radius: 10px 10px 10px 2px; }
+.mini .sag { right: 14px; bottom: 16px; background: var(--murekkep); color: var(--kagit); border-radius: 10px 10px 2px 10px; }
+.mini i:last-child, .mini[data-adim="1"] i, .mini[data-adim="2"] i { background: var(--abajur); }
+.mini[data-adim="1"] div::before, .mini[data-adim="2"] div::before, .mini[data-adim="1"] .saat, .mini[data-adim="2"] .balon { opacity: 1; }
+.rehber-metin { padding: 1.25rem 1.25rem .5rem; min-height: 11.5rem; }
+.rehber-metin h2 { font-size: 1.6rem; }
+.rehber-metin p { margin-top: .5rem; }
+.rehber-alt { padding: 0 1.25rem 1.25rem; display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.rehber-alt .baglanti { min-height: 44px; padding-inline: .3rem; }
+.rehber-alt .dugme { min-width: 7rem; min-height: 46px; }
+.rehber-alt span { color: var(--soluk); }
+
 /* Bekleme */
 #bekleme, #son { text-align: center; display: grid; justify-items: center; gap: 1rem; }
 #bekleme p, #son p { max-width: 46ch; }
@@ -150,6 +172,7 @@ footer ul { padding-left: 1.2rem; display: grid; gap: .4rem; }
   #oturum .dugme { padding-inline: .6rem; min-height: 46px; }
   #calisma-alani [data-oy], #mola-alani [data-oy] { width: 100%; }
 }
+@media (max-height: 480px) { .mini { display: none; } .rehber-metin { min-height: 9rem; } }
 @media (prefers-reduced-motion: reduce) { *, *::before { transition: none !important; animation: none !important; } }
 </style>
 </head>
@@ -165,6 +188,7 @@ footer ul { padding-left: 1.2rem; display: grid; gap: .4rem; }
         <h1>Karşındaki sandalye boş kalmasın.</h1>
         <p>Okulunda, şu an kütüphanede çalışan biriyle anonim olarak aynı masaya otur. Süreniz ortak, adınız gizli.</p>
         <p>Çalışırken mesajlaşma yok. Sohbet molada, o da ikiniz isterseniz.</p>
+        <button class="baglanti" type="button" id="rehber-ac">Nasıl çalışıyor?</button>
       </div>
       <form class="kagit" id="form">
         <div class="alan" id="okul-alani">
@@ -252,10 +276,15 @@ footer ul { padding-left: 1.2rem; display: grid; gap: .4rem; }
   <ul>
     <li>Mesajlar gönderildikten en geç 10 dakika sonra silinir. Masa kapanırsa hemen silinir.</li>
     <li>Okulun, dersin, hedefin ve rumuzun masadan kalkınca hemen silinir. Masa kendiliğinden kapanırsa onlar da ipuçları da 10 dakika içinde silinir.</li>
-    <li>Telefonunda ya da bilgisayarında yalnızca masana dönmeni sağlayan rastgele bir anahtar tutulur. Reklam ve izleme çerezi yoktur.</li>
+    <li>Telefonunda ya da bilgisayarında yalnızca masana dönmeni sağlayan rastgele bir anahtar ve tanıtımı gördüğün bilgisi tutulur. Reklam ve izleme çerezi yoktur.</li>
     <li>Her gün kaç masa kurulduğunu sayıyoruz. Bu sayımda okul, kişi ya da yazdığın bir şey yer almaz.</li>
     <li>Site, Render şirketinin Almanya'daki sunucusunda çalışır. Render, IP adresin gibi bağlantı bilgilerini kendi kurallarına göre işleyebilir.</li>
   </ul></details></footer>
+<dialog id="rehber" class="kagit" aria-labelledby="rehber-baslik">
+  <div class="mini" id="mini" data-adim="0" aria-hidden="true"><i></i><div><span class="saat">25:00</span><span class="balon sol">Nasıl gidiyor?</span><span class="balon sag">Az kaldı!</span></div><i></i></div>
+  <div class="rehber-metin" aria-live="polite"><h2 id="rehber-baslik"></h2><p id="rehber-yazi"></p></div>
+  <div class="rehber-alt"><button class="baglanti" type="button" id="rehber-geri"></button><span id="rehber-sayi"></span><button class="dugme" type="button" id="rehber-ileri" autofocus></button></div>
+</dialog>
 <div id="baglanti-yok" role="alert" hidden>Bağlantı koptu. Yeniden deneniyor.</div>
 
 <script>
@@ -520,7 +549,30 @@ $("bildir").onclick = () => eylem("ayril", { bildir: true });
 
 localStorage.removeItem("form"); sessionStorage.removeItem("form");   // eski sürümden kalan
 if (telefon) yaz("bekleme-not", "Eşleşene kadar bu sayfada kal. Eşleştikten sonra telefonunu kilitleyebilirsin, sayaç işlemeye devam eder.");
+
+// Yalnızca ilk girişte kendiliğinden açılan 3 adımlık rehber
+const REHBER = [
+  ["Masana otur", "Okulunu ve dersini yaz. Aynı anda çalışan biri karşına oturur. Adın görünmez, ikinize de rastgele birer rumuz verilir."],
+  ["Birlikte sessizce çalışın", "Süre ikiniz için aynı işler. Çalışırken mesaj yok, yalnızca “Odaktayım” ya da “Az kaldı” gibi küçük işaretler var."],
+  ["Molada konuşun", "Sohbet yalnızca molada, o da ikiniz istediyseniz açılır. Rahatsız olursan tek dokunuşla masadan kalkıp o kişiyi engelleyebilirsin."]];
+let rehberAdim = 0;
+function rehberCiz(adim) {
+  rehberAdim = adim;
+  $("mini").dataset.adim = adim;
+  yaz("rehber-baslik", REHBER[adim][0]); yaz("rehber-yazi", REHBER[adim][1]);
+  yaz("rehber-sayi", `${adim + 1} / ${REHBER.length}`);
+  yaz("rehber-geri", adim ? "Geri" : "Atla");
+  yaz("rehber-ileri", adim < REHBER.length - 1 ? "Devam" : "Başla");
+}
+function rehberAc() { rehberCiz(0); $("rehber").showModal?.(); }
+$("rehber-ac").onclick = rehberAc;
+$("rehber-geri").onclick = () => rehberAdim ? rehberCiz(rehberAdim - 1) : $("rehber").close();
+$("rehber-ileri").onclick = () => rehberAdim < REHBER.length - 1 ? rehberCiz(rehberAdim + 1) : $("rehber").close();
+$("rehber").onclick = e => { if (e.target === $("rehber")) $("rehber").close(); };   // dışına dokununca kapanır
+$("rehber").onclose = () => localStorage.setItem("rehber", "1");
+
 ciz({ durum: "disarida" });
+if (!anahtar && !localStorage.getItem("rehber")) rehberAc();
 if (anahtar) iste("durum").catch(() => {});
 </script>
 </body>
