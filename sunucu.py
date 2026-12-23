@@ -437,7 +437,6 @@ EYLEMLER = {"/api/sinyal": sinyal, "/api/oy": oy, "/api/mesaj": mesaj, "/api/ipu
 
 YAZI_TIPLERI = {f"/yazi/{y.name}": y for y in Path(__file__).with_name("yazi").iterdir()
                 if y.suffix in (".woff2", ".css")}
-KARSILAMA = "https://enestekis.github.io"      # docs/ klasöründeki bekleme sayfası (karekod buraya gider)
 YAYINDA = "RENDER" in os.environ       # yalnızca orada vekil sunucunun başlıklarına güvenilir
 
 
@@ -514,8 +513,6 @@ class Isleyici(BaseHTTPRequestHandler):
         self.send_response(kod)
         basliklar = {"Content-Type": tur, "Content-Length": str(len(govde)), "Cache-Control": onbellek,
                      "Content-Security-Policy": csp, "X-Content-Type-Options": "nosniff", "X-Surum": surum()}
-        if self.path.split("?")[0] == "/surum":
-            basliklar["Access-Control-Allow-Origin"] = KARSILAMA    # bekleme sayfası sitenin uyandığını anlasın
         if sikisik:
             basliklar["Content-Encoding"] = "gzip"
         if tur.startswith("text/html"):
