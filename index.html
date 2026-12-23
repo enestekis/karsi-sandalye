@@ -122,6 +122,10 @@ dialog::backdrop { background: #14173ad9; }
 /* Bekleme */
 #bekleme, #son { text-align: center; display: grid; justify-items: center; gap: 1rem; }
 #bekleme p, #son p { max-width: 46ch; }
+#tek { display: grid; justify-items: center; gap: .6rem; padding: 1rem 1.25rem; border: 2px solid #6169bd; border-radius: 14px; width: min(400px, 100%); }
+#tek-baslik { font: 600 1.25rem/1.2 var(--baslik); }
+#tek-sayac { font: 700 clamp(3rem, 14vw, 4rem)/1 var(--baslik); font-variant-numeric: tabular-nums lining-nums; }
+#tek button { min-height: 44px; }
 .lamba { width: 110px; height: 110px; border-radius: 50%; background: var(--abajur); border: 9px solid #0e553f; display: grid; place-items: center; }
 .lamba i { width: 24px; height: 24px; border-radius: 50%; background: var(--isik); animation: kirp 2.8s ease-in-out infinite; }
 @keyframes kirp { 50% { opacity: .25; } }
@@ -287,6 +291,10 @@ footer ul { padding-left: 1.2rem; display: grid; gap: .4rem; }
       <h2>Karşına biri oturunca lamba yanacak</h2>
       <p id="bekleme-bilgi"></p>
       <p id="bekleme-not">Çalışmaya başlayabilirsin. Bu sekmeyi açık bırakman yeterli.</p>
+      <div id="tek" role="group" aria-labelledby="tek-baslik">
+        <strong id="tek-baslik"></strong><div id="tek-sayac" role="timer" hidden></div><p id="tek-bilgi"></p>
+        <button class="dugme" type="button" id="tek-basla"></button><button class="baglanti" type="button" id="tek-dur" hidden>Sayacı durdur</button>
+      </div>
       <button class="baglanti" data-ayril>Vazgeç</button>
     </section>
 
@@ -343,7 +351,7 @@ footer ul { padding-left: 1.2rem; display: grid; gap: .4rem; }
   <ul>
     <li>Mesajlar gönderildikten en geç 10 dakika sonra silinir. Masa kapanırsa hemen silinir.</li>
     <li>Okulun, dersin, hedefin ve rumuzun masadan kalkınca hemen silinir. Masa kendiliğinden kapanırsa onlar da ipuçları da 10 dakika içinde silinir.</li>
-    <li>Telefonunda ya da bilgisayarında yalnızca masana dönmeni sağlayan rastgele bir anahtar ile tanıtımı ve ana ekrana ekleme önerisini gördüğün bilgisi tutulur. Reklam ve izleme çerezi yoktur.</li>
+    <li>Telefonunda ya da bilgisayarında yalnızca masana dönmeni sağlayan rastgele bir anahtar ile tanıtımı ve ana ekrana ekleme önerisini gördüğün bilgisi, beklerken sayaç başlattıysan onun bitiş saati tutulur. Reklam ve izleme çerezi yoktur.</li>
     <li>Her gün kaç masa kurulduğunu sayıyoruz. Bu sayımda okul, kişi ya da yazdığın bir şey yer almaz.</li>
     <li>Site, Render şirketinin Almanya'daki sunucusunda çalışır. Render, IP adresin gibi bağlantı bilgilerini kendi kurallarına göre işleyebilir.</li>
   </ul></details></footer>
@@ -549,6 +557,8 @@ function ciz(g) {
     $("son-bulusma").hidden = !g.tanisma;
     if (g.tanisma) yaz("son-bulusma", bulusmaMetni(g));
   }
+  // Açılıştaki geçici "dışarıda" hâli sayacı silmesin; sunucudan gelen ya da anahtarsız olan silsin
+  if (tekBitis && (g.durum === "masada" || g.durum === "disarida" && (!anahtar || "rumuz" in g))) tekAyarla(0);
   if (g.durum !== "disarida") calisti = masada && g.tur > 0;
   kartCiz();
   tikla();
@@ -689,10 +699,36 @@ function oturumCiz(g) {
   }
 }
 
+// Beklerken tek başına sayaç: yalnızca bu cihazda işler, sunucuya bildirilmez
+let tekBitis = +depo.getItem("tek") || 0, tekCaldi = tekBitis <= Date.now();
+function tekAyarla(an) {
+  tekBitis = an; tekCaldi = !an;
+  if (an) depo.setItem("tek", an); else depo.removeItem("tek");
+}
+function tekCiz() {      // sayaç işliyorsa kalan süreyi döndürür
+  const kalan = Math.ceil((tekBitis - Date.now()) / 1000), isliyor = kalan > 0, bitti = tekBitis && !isliyor;
+  if (bitti && !tekCaldi) { tekCaldi = true; navigator.vibrate?.(150); }
+  yaz("tek-baslik", isliyor ? "Tek başına çalışıyorsun" : bitti ? "Süreyi tamamladın" : "Beklerken başla");
+  yaz("tek-bilgi", isliyor ? "Biri gelince ortak süreniz baştan başlar." : bitti ? "Biraz mola ver. Hazır olunca yeniden başlat."
+    : `${durum.sure} dakikalık sayaç senin için işlesin. Biri gelince ortak süreniz baştan başlar.`);
+  yaz("tek-basla", bitti ? "Yeniden başlat" : "Sayacı başlat");
+  $("tek-sayac").hidden = $("tek-dur").hidden = !isliyor; $("tek-basla").hidden = isliyor;
+  if (isliyor) yaz("tek-sayac", saat(kalan));
+  return isliyor && saat(kalan);
+}
+$("tek-basla").onclick = () => { tekAyarla(Date.now() + durum.sure * 60000); tikla(); $("tek-dur").focus({ focusVisible: false }); };
+$("tek-dur").onclick = () => { tekAyarla(0); tikla(); $("tek-basla").focus({ focusVisible: false }); };
+
+const saat = sn => `${String(Math.floor(sn / 60)).padStart(2, "0")}:${String(sn % 60).padStart(2, "0")}`;
 function tikla() {
-  if ($("oturum").hidden) { document.title = durum?.durum === "bekliyor" ? "Bekleniyor | Karşı Sandalye" : "Karşı Sandalye"; return; }
+  if (durum?.durum === "bekliyor") {
+    const t = tekCiz();
+    document.title = t ? `${t} Beklerken çalışma` : "Bekleniyor | Karşı Sandalye";
+    return;
+  }
+  if ($("oturum").hidden) { document.title = "Karşı Sandalye"; return; }
   const sn = Math.max(0, Math.ceil((bitis - Date.now()) / 1000 * durum.hiz));
-  const t = `${String(Math.floor(sn / 60)).padStart(2, "0")}:${String(sn % 60).padStart(2, "0")}`;
+  const t = saat(sn);
   yaz("sayac", t);
   document.title = `${t} ${durum.evre === "mola" ? "Mola" : "Çalışma"}`;
 }
