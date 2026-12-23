@@ -7,6 +7,10 @@
 <title>Karşı Sandalye</title>
 <meta name="description" content="Kütüphanede yalnız çalışma. Okulundan biriyle anonim olarak aynı masaya otur.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='-4 -4 32 32'><rect x='-4' y='-4' width='32' height='32' rx='7' fill='%23ffd66b'/><g fill='%231a1d45'><rect x='7' y='8' width='2.2' height='6'/><rect x='14.8' y='8' width='2.2' height='6'/><rect x='4.8' y='15' width='2.6' height='8' rx='1.1'/><rect x='16.6' y='15' width='2.6' height='8' rx='1.1'/></g><rect x='5.6' y='1.6' width='12.8' height='8' rx='2.6' fill='%2316765a' stroke='%231a1d45' stroke-width='1.5'/><rect x='3.6' y='12.6' width='16.8' height='4.2' rx='1.7' fill='%2316765a' stroke='%231a1d45' stroke-width='1.5'/></svg>">
+<link rel="apple-touch-icon" href="/simge/180.png">
+<link rel="manifest" href="/simge/uygulama.webmanifest">
+<meta name="apple-mobile-web-app-title" content="Karşı Sandalye">
+<meta name="theme-color" content="#262b61">
 <link rel="stylesheet" href="/yazi/yazi.css">
 <style>
 :root {
@@ -192,6 +196,20 @@ footer ul { padding-left: 1.2rem; display: grid; gap: .4rem; }
 .cikis { display: flex; gap: 1.5rem; justify-content: center; padding-top: .8rem; flex-wrap: wrap; }
 #baglanti-yok { position: fixed; inset: auto 1rem 1rem; margin: auto; width: fit-content; background: var(--kagit); color: var(--uyari); padding: .7rem 1rem; border-radius: 8px; font-weight: 700; }
 
+/* Telefonuna ekle */
+.tanitim-alt { margin-top: 1rem; display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1.25rem; }
+.tanitim-alt .baglanti { min-height: 44px; }
+#ekle-ac { min-height: 44px; padding: .4rem 1rem; background: none; border-color: #c9cdf4; color: var(--kagit); }
+#ekle-ac:hover { background: #30367a; }
+#ekle { padding: 1.25rem; }
+#ekle img { display: block; width: 64px; height: 64px; border-radius: 15px; margin-bottom: .9rem; }
+#ekle h2 { font-size: 1.6rem; outline: none; }
+#ekle p { margin-top: .5rem; }
+#ekle ol { margin: 1rem 0 0; padding-left: 1.4rem; display: grid; gap: .6rem; }
+#ekle li::marker { font-weight: 700; }
+#ekle .not { margin-top: 1rem; color: var(--soluk); }
+#ekle .dugme { width: 100%; min-height: 46px; margin-top: 1.25rem; }
+
 @media (max-width: 800px) {
   #giris { grid-template-columns: 1fr; }
   form.kagit { transform: none; padding: 1.15rem; }
@@ -227,7 +245,8 @@ footer ul { padding-left: 1.2rem; display: grid; gap: .4rem; }
         <h1>Karşındaki sandalye boş kalmasın.</h1>
         <p>Okulunda, şu an kütüphanede çalışan biriyle anonim olarak aynı masaya otur. Süreniz ortak, adınız gizli.</p>
         <p>Çalışırken mesajlaşma yok. Sohbet molada, o da ikiniz isterseniz.</p>
-        <button class="baglanti" type="button" id="rehber-ac">Nasıl çalışıyor?</button>
+        <div class="tanitim-alt"><button class="dugme" type="button" id="ekle-ac" hidden>Telefonuna ekle</button>
+          <button class="baglanti" type="button" id="rehber-ac">Nasıl çalışıyor?</button></div>
       </div>
       <form class="kagit" id="form">
         <div class="alan" id="okul-alani">
@@ -332,6 +351,14 @@ footer ul { padding-left: 1.2rem; display: grid; gap: .4rem; }
   <div class="mini" id="mini" data-adim="0" aria-hidden="true"><i></i><div><span class="saat">25:00</span><span class="balon sol">Nasıl gidiyor?</span><span class="balon sag">Az kaldı!</span></div><i></i></div>
   <div class="rehber-metin" aria-live="polite"><h2 id="rehber-baslik"></h2><p id="rehber-yazi"></p></div>
   <div class="rehber-alt"><button class="baglanti" type="button" id="rehber-geri"></button><span id="rehber-sayi"></span><button class="dugme" type="button" id="rehber-ileri" autofocus></button></div>
+</dialog>
+<dialog id="ekle" class="kagit" aria-labelledby="ekle-baslik">
+  <img src="/simge/180.png" alt="" loading="lazy">
+  <h2 id="ekle-baslik" tabindex="-1" autofocus>Telefonuna ekle</h2>
+  <p>Karşı Sandalye ana ekranında dursun, uygulama gibi tam ekran açılsın.</p>
+  <ol id="ekle-adimlar"></ol>
+  <p class="not" id="ekle-not"></p>
+  <button class="dugme" type="button" id="ekle-kapat">Anladım</button>
 </dialog>
 <div id="baglanti-yok" role="alert" hidden>Bağlantı koptu. Yeniden deneniyor.</div>
 
@@ -456,7 +483,7 @@ function gerekirseYenile() {
   if (!eskidi || performance.now() < 60000) return;      // yeni açılmış sayfa üst üste yenilenmesin
   const f = $("form").elements;
   const bos = durum.durum === "disarida" && !f.okul.value && !f.ders.value && !f.hedef.value
-    && !$("form").contains(document.activeElement) && !$("rehber").open;
+    && !$("form").contains(document.activeElement) && !$("rehber").open && !$("ekle").open;
   if (bos || durum.durum === "bekliyor") location.reload();   // bekleyen kişi anahtarıyla sırasına döner
 }
 function surumSor() {      // yalnızca sekmeye geri dönülünce; sürekli sorup sunucuyu uyanık tutmaz
@@ -720,6 +747,25 @@ $("rehber-geri").onclick = () => rehberAdim ? rehberCiz(rehberAdim - 1) : $("reh
 $("rehber-ileri").onclick = () => rehberAdim < REHBER.length - 1 ? rehberCiz(rehberAdim + 1) : $("rehber").close();
 $("rehber").onclick = e => { if (e.target === $("rehber")) $("rehber").close(); };   // dışına dokununca kapanır
 $("rehber").onclose = () => localStorage.setItem("rehber", "1");
+
+// Telefonuna ekle: Android'de tarayıcının kendi penceresi açılır, iPhone'da adımlar anlatılır
+const iphone = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+const eklenmis = navigator.standalone || matchMedia("(display-mode: standalone)").matches;
+let kurulum = null;
+$("ekle-ac").hidden = eklenmis || !(iphone || telefon);
+addEventListener("beforeinstallprompt", e => { e.preventDefault(); kurulum = e; });
+addEventListener("appinstalled", () => { $("ekle-ac").hidden = true; });
+$("ekle-adimlar").replaceChildren(...(iphone
+  ? ["Paylaş düğmesine dokun: içinden yukarı ok çıkan kare. Göremiyorsan önce ••• menüsünü aç.", "Listeyi aşağı kaydır, “Ana Ekrana Ekle”yi seç.", "Sağ üstteki “Ekle”ye dokun."]
+  : ["Tarayıcının menüsünü aç: genellikle sağ üstteki üç nokta.", "“Ana ekrana ekle” ya da “Uygulamayı yükle”yi seç.", "Çıkan pencerede onayla."]
+).map(m => Object.assign(document.createElement("li"), { textContent: m })));
+yaz("ekle-not", `Instagram ya da X gibi bir uygulamanın içindeysen önce sayfayı ${iphone ? "Safari'de" : "Chrome'da"} aç.`);
+$("ekle-ac").onclick = async () => {
+  if (!kurulum) return $("ekle").showModal?.();
+  const k = kurulum; kurulum = null;      // tarayıcı aynı pencereyi yalnızca bir kez açtırır
+  await k.prompt();
+};
+$("ekle-kapat").onclick = () => $("ekle").close();
 
 ciz({ durum: "disarida" });
 if (!anahtar && !localStorage.getItem("rehber")) rehberAc();

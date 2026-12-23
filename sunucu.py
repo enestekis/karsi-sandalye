@@ -435,8 +435,8 @@ EYLEMLER = {"/api/sinyal": sinyal, "/api/oy": oy, "/api/mesaj": mesaj, "/api/ipu
             "/api/durum": lambda veri, k: None}
 
 
-YAZI_TIPLERI = {f"/yazi/{y.name}": y for y in Path(__file__).with_name("yazi").iterdir()
-                if y.suffix in (".woff2", ".css")}
+EK_DOSYALAR = {f"/{y.parent.name}/{y.name}": y for k in ("yazi", "simge") for y in Path(__file__).with_name(k).iterdir()
+               if y.suffix in (".woff2", ".css", ".png", ".webmanifest")}
 YAYINDA = "RENDER" in os.environ       # yalnızca orada vekil sunucunun başlıklarına güvenilir
 
 
@@ -462,13 +462,14 @@ def oku(dosya, _degisme):
             ham.split(f"<{e}>".encode(), 1)[1].split(f"</{e}>".encode(), 1)[0]).digest()).decode() + "'"
             for e in ("script", "style")}
         csp = (f"default-src 'none'; script-src {ozet['script']}; style-src 'self' {ozet['style']}; font-src 'self'; "
-               "img-src data:; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'")
+               "img-src 'self' data:; manifest-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'")
         onbellek = "no-store"
     elif dosya == OKUL_DOSYASI:
         onbellek = "public, max-age=86400"
     tur = {".html": "text/html; charset=utf-8", ".json": "application/json; charset=utf-8",
-           ".css": "text/css; charset=utf-8", ".woff2": "font/woff2"}[dosya.suffix]
-    return ham, None if dosya.suffix == ".woff2" else gzip.compress(ham), tur, csp, onbellek
+           ".css": "text/css; charset=utf-8", ".woff2": "font/woff2", ".png": "image/png",
+           ".webmanifest": "application/manifest+json; charset=utf-8"}[dosya.suffix]
+    return ham, None if dosya.suffix in (".woff2", ".png") else gzip.compress(ham), tur, csp, onbellek
 
 
 class Sunucu(ThreadingHTTPServer):
@@ -540,7 +541,7 @@ class Isleyici(BaseHTTPRequestHandler):
     def do_GET(self):
         self.close_connection = True
         yol = self.path.split("?")[0]
-        dosya = {"/": SAYFA, "/universiteler.json": OKUL_DOSYASI}.get(yol) or YAZI_TIPLERI.get(yol)
+        dosya = {"/": SAYFA, "/universiteler.json": OKUL_DOSYASI}.get(yol) or EK_DOSYALAR.get(yol)
         ham, sikisik, tur, csp, onbellek = oku(dosya, dosya.stat().st_mtime) if dosya else (b"", b"", "", "", "")
         # Aynı kütüphaneden gelen onlarca kişiye yeter, sürekli indirene yetmez
         with kilit:

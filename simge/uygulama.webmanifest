@@ -1,0 +1,38 @@
+{
+ "name": "Karşı Sandalye",
+ "short_name": "Karşı Sandalye",
+ "description": "Kütüphanede yalnız çalışma. Okulundan biriyle anonim olarak aynı masaya otur.",
+ "lang": "tr",
+ "id": "/",
+ "start_url": "/",
+ "scope": "/",
+ "display": "standalone",
+ "background_color": "#262b61",
+ "theme_color": "#262b61",
+ "icons": [
+  {
+   "src": "/simge/192.png",
+   "sizes": "192x192",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "/simge/192.png",
+   "sizes": "192x192",
+   "type": "image/png",
+   "purpose": "maskable"
+  },
+  {
+   "src": "/simge/512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "/simge/512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ]
+}
