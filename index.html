@@ -209,6 +209,13 @@ footer ul { padding-left: 1.2rem; display: grid; gap: .4rem; }
 #ekle li::marker { font-weight: 700; }
 #ekle .not { margin-top: 1rem; color: var(--soluk); }
 #ekle .dugme { width: 100%; min-height: 46px; margin-top: 1.25rem; }
+#kart { width: min(400px, 100%); margin-top: 1rem; padding: 1rem; display: grid; grid-template-columns: 52px 1fr; gap: .2rem .9rem; align-items: center; text-align: left; border-radius: 12px; }
+#kart img { grid-row: span 2; width: 52px; height: 52px; border-radius: 12px; }
+#kart strong { font: 600 1.25rem/1.2 var(--baslik); }
+#kart p { margin: 0; font-size: 1rem; color: inherit; }
+#kart div { grid-column: 1 / -1; margin-top: .6rem; display: flex; flex-wrap: wrap; align-items: center; gap: .25rem 1rem; }
+#kart button { min-height: 44px; }
+.tanitim:has(#kart:not([hidden])) #ekle-ac { display: none; }
 
 @media (max-width: 800px) {
   #giris { grid-template-columns: 1fr; }
@@ -317,6 +324,11 @@ footer ul { padding-left: 1.2rem; display: grid; gap: .4rem; }
       <p id="son-bulusma" hidden></p>
       <button class="dugme" id="yeniden">Yeni birini bekle</button>
       <button class="baglanti" data-ayril>Başa dön</button>
+      <div id="kart" class="kagit" role="group" aria-labelledby="kart-baslik" hidden>
+        <img src="/simge/180.png" alt="" loading="lazy"><strong id="kart-baslik">Yarın da masan hazır olsun</strong>
+        <p>Karşı Sandalye'yi ana ekranına ekle, tek dokunuşla otur.</p>
+        <div><button class="dugme" type="button" id="kart-ekle">Telefonuna ekle</button><button class="baglanti" type="button" id="kart-kapat">Şimdi değil</button></div>
+      </div>
     </section>
   </div>
   <div class="sandalye alt" id="benim"></div>
@@ -330,7 +342,7 @@ footer ul { padding-left: 1.2rem; display: grid; gap: .4rem; }
   <ul>
     <li>Mesajlar gönderildikten en geç 10 dakika sonra silinir. Masa kapanırsa hemen silinir.</li>
     <li>Okulun, dersin, hedefin ve rumuzun masadan kalkınca hemen silinir. Masa kendiliğinden kapanırsa onlar da ipuçları da 10 dakika içinde silinir.</li>
-    <li>Telefonunda ya da bilgisayarında yalnızca masana dönmeni sağlayan rastgele bir anahtar ve tanıtımı gördüğün bilgisi tutulur. Reklam ve izleme çerezi yoktur.</li>
+    <li>Telefonunda ya da bilgisayarında yalnızca masana dönmeni sağlayan rastgele bir anahtar ile tanıtımı ve ana ekrana ekleme önerisini gördüğün bilgisi tutulur. Reklam ve izleme çerezi yoktur.</li>
     <li>Her gün kaç masa kurulduğunu sayıyoruz. Bu sayımda okul, kişi ya da yazdığın bir şey yer almaz.</li>
     <li>Site, Render şirketinin Almanya'daki sunucusunda çalışır. Render, IP adresin gibi bağlantı bilgilerini kendi kurallarına göre işleyebilir.</li>
   </ul></details></footer>
@@ -477,6 +489,7 @@ async function iste(yol, veri = {}) {
 
 // Site güncellenince açık kalmış sayfa kendini yeniler; masadayken ya da form doluyken asla
 const SURUM = document.querySelector("meta[name=surum]").content;
+let calisti = false;      // bu masada en az bir süre tamamlandı mı
 let eskidi = false, surumSorgusu = 0;
 const surumBak = r => { const s = r.headers.get("X-Surum"); if (s && SURUM) eskidi = s !== SURUM; };
 function gerekirseYenile() {
@@ -535,6 +548,8 @@ function ciz(g) {
     $("son-bulusma").hidden = !g.tanisma;
     if (g.tanisma) yaz("son-bulusma", bulusmaMetni(g));
   }
+  if (g.durum !== "disarida") calisti = masada && g.tur > 0;
+  kartCiz();
   tikla();
   gerekirseYenile();
 }
@@ -722,7 +737,7 @@ $("yaz").onsubmit = e => {
 $("yaz").querySelector("input").oninput = () => { $("sohbet-hata").hidden = true; };
 document.querySelectorAll("[data-oy]").forEach(b => b.onclick = () => eylem("oy", { ad: b.dataset.oy }));
 document.querySelectorAll("[data-ayril]").forEach(b => b.onclick = () => eylem("ayril"));
-$("bildir").onclick = () => eylem("ayril", { bildir: true });
+$("bildir").onclick = () => eylem("ayril", { bildir: true }).then(() => { calisti = false; kartCiz(); });
 
 localStorage.removeItem("form"); sessionStorage.removeItem("form");   // eski sürümden kalan
 if (telefon) yaz("bekleme-not", "Eşleşene kadar bu sayfada kal. Eşleştikten sonra telefonunu kilitleyebilirsin, sayaç işlemeye devam eder.");
@@ -753,14 +768,23 @@ const iphone = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platfo
 const eklenmis = navigator.standalone || matchMedia("(display-mode: standalone)").matches;
 let kurulum = null;
 $("ekle-ac").hidden = eklenmis || !(iphone || telefon);
+// En az bir çalışma süresini tamamlayana, masa kapanınca bir kez önerilir
+function kartCiz() {
+  const son = !$("son").hidden, goster = calisti && (son || !$("giris").hidden) && !$("ekle-ac").hidden && !localStorage.getItem("ekle");
+  if (goster) (son ? $("son") : document.querySelector(".tanitim")).append($("kart"));
+  $("kart").hidden = !goster;
+}
+function kartBitti() { localStorage.setItem("ekle", "1"); kartCiz(); }
 addEventListener("beforeinstallprompt", e => { e.preventDefault(); kurulum = e; });
-addEventListener("appinstalled", () => { $("ekle-ac").hidden = true; });
+addEventListener("appinstalled", () => { $("ekle-ac").hidden = true; kartBitti(); });
 $("ekle-adimlar").replaceChildren(...(iphone
   ? ["Paylaş düğmesine dokun: içinden yukarı ok çıkan kare. Göremiyorsan önce ••• menüsünü aç.", "Listeyi aşağı kaydır, “Ana Ekrana Ekle”yi seç.", "Sağ üstteki “Ekle”ye dokun."]
   : ["Tarayıcının menüsünü aç: genellikle sağ üstteki üç nokta.", "“Ana ekrana ekle” ya da “Uygulamayı yükle”yi seç.", "Çıkan pencerede onayla."]
 ).map(m => Object.assign(document.createElement("li"), { textContent: m })));
 yaz("ekle-not", `Instagram ya da X gibi bir uygulamanın içindeysen önce sayfayı ${iphone ? "Safari'de" : "Chrome'da"} aç.`);
-$("ekle-ac").onclick = async () => {
+$("kart-kapat").onclick = kartBitti;
+$("ekle-ac").onclick = $("kart-ekle").onclick = async () => {
+  kartBitti();
   if (!kurulum) return $("ekle").showModal?.();
   const k = kurulum; kurulum = null;      // tarayıcı aynı pencereyi yalnızca bir kez açtırır
   await k.prompt();
