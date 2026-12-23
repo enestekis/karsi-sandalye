@@ -11,11 +11,13 @@ import argparse
 import base64
 import gzip
 import hashlib
+import ipaddress
 import json
 import os
 import random
 import re
 import secrets
+import socket
 import sys
 import threading
 import time
@@ -33,6 +35,8 @@ OKUL_ONCELIGI = 15          # saniye; başka okula geçmeden önce kendi okulund
 SILME_SURESI = 600          # işi biten her veri en geç bu kadar sonra silinir
 SUPURME_ARASI = 15
 EN_COK_BAGLANTI = 200
+EN_UZUN_ISTEK = 30          # saniye; damla damla gönderilen istek kesilir
+ENGEL_SURESI = 900          # engellenen kişi yeni sekmeyle dönmesin diye
 EN_COK_KISI = 5000
 MESAJ_ARASI = 0.7           # saniye
 SINYALLER = {"devam", "zor", "az", "bitti"}
@@ -78,6 +82,9 @@ def temiz(veri, alan, sinir):
     deger = "".join(" " if c.isspace() else c for c in deger
                     if c.isspace() or unicodedata.category(c) not in ("Cs", "Cc", "Co", "Cn")
                     and c not in "\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069")
+    # Üst üste binen işaretler (zalgo) satırlardan taşıp ekranı karalayabilir
+    deger = re.sub(r"([\u0300-\u036f\u0483-\u0489\u1ab0-\u1aff\u1dc0-\u1dff\u20d0-\u20e2\u20e4-\u20ff\ufe20-\ufe2f]{2})"
+                   r"[\u0300-\u036f\u0483-\u0489\u1ab0-\u1aff\u1dc0-\u1dff\u20d0-\u20e2\u20e4-\u20ff\ufe20-\ufe2f]+", r"\1", deger)
     return " ".join(deger.split())[:sinir]
 
 
@@ -172,11 +179,17 @@ def deneme_mi(okul_key):
     return okul_key.replace(" ", "").startswith("yayinkontrol")
 
 
+def engelli_mi(k, a):
+    """k, a'yı engelledi mi? Engelin hemen ardından aynı cihazdan açılan yeni kayıt da engelli sayılır."""
+    an = k["engelli_iz"].get(a["iz"])
+    return a["id"] in k["engelli"] or an is not None and 0 <= a["dogus"] - an < ENGEL_SURESI
+
+
 def eslestir(k):
     adaylar = [a for a in kisiler.values()
                if a is not k and a["durum"] == "bekliyor" and aktif_mi(a)
                and deneme_mi(a["okul_key"]) == deneme_mi(k["okul_key"])
-               and a["id"] not in k["engelli"] and k["id"] not in a["engelli"]]
+               and not engelli_mi(k, a) and not engelli_mi(a, k)]
     ayni_okul = [a for a in adaylar if a["okul_key"] == k["okul_key"]]
     # Başka okul yalnızca iki taraf da istediyse ve biri bir süredir bekliyorsa
     adaylar = ayni_okul or [a for a in adaylar if a["baska"] and k["baska"]
@@ -247,7 +260,8 @@ def supur():
                 m["ipuclari"].clear()
             k["masa"] = None
             del kisiler[anahtar]
-    for tablo, sure in ((kovalar, 120), (kisi_kovalari, 120), (dosya_kovalari, SILME_SURESI)):
+    for tablo, sure in ((kovalar, 120), (kisi_kovalari, 120), (yeni_kovalari, SILME_SURESI),
+                        (dosya_kovalari, SILME_SURESI), (api_kovalari, SILME_SURESI)):
         for ad, (_, an) in list(tablo.items()):
             if simdi - an >= sure:
                 del tablo[ad]
@@ -258,14 +272,22 @@ def surekli_supur():
         time.sleep(SUPURME_ARASI)
         with kilit:
             supur()
+        for istek, an in list(acik_baglantilar.items()):
+            if time.time() - an > EN_UZUN_ISTEK:
+                try:
+                    istek.shutdown(socket.SHUT_RDWR)
+                except OSError:
+                    pass
 
 
 # ---- hız sınırları ----
-# IP adresi saklanmaz: her açılışta değişen gizli bir tuzla özetlenir, 2 dakika sonra silinir.
+# IP adresi saklanmaz: her açılışta değişen gizli bir tuzla özetlenir, son istekten en geç 10 dakika sonra silinir.
 # Sınırlar geniş, çünkü bir kütüphanedeki herkes aynı IP'den görünebilir.
 TUZ = secrets.token_bytes(16)
 kovalar = {}
 kisi_kovalari = {}
+yeni_kovalari = {}                     # bir adresin açtığı yeni kayıtlar
+acik_baglantilar = {}                  # bağlantı -> başlangıç
 
 
 def izin(tablo, ad, saniyede, birikim, miktar=1):
@@ -284,6 +306,9 @@ KOTA_BIRIKIM = AYLIK_KOTA / 10
 YANIT_EKI = 900                        # başlıklar ve bağlantı için yanıt başına pay
 kota = {"site": (AYLIK_KOTA / 40, time.time())}     # yeniden başlayınca küçük bir payla başla
 dosya_kovalari = {}                    # bir adresin sayfa ve yazı tipi indirmeleri
+api_kovalari = {}                      # bir adresin diğer yanıtları; reddedilen istekler de buradan düşer
+# Birikimler 10 dakikada dolar: kayıt o sürede silindiği için bekleyip baştan başlamak kazandırmaz
+DOSYA_HIZI, API_HIZI = 20_000, 25_000  # bayt/saniye
 
 
 def kota_izni(bayt):
@@ -292,7 +317,7 @@ def kota_izni(bayt):
 
 # ---- istekler ----
 
-def otur(veri, k):
+def otur(veri, k, iz=b""):
     okul, ders = temiz(veri, "okul", 80), temiz(veri, "ders", 40)
     okul = OKUL_ADLARI.get(sade(okul), okul)
     if len(sade(okul)) < 3:
@@ -311,7 +336,7 @@ def otur(veri, k):
         if len(kisiler) >= EN_COK_KISI:
             raise Hata("Site şu an çok kalabalık. Birkaç dakika sonra yeniden dene.")
         k = {"anahtar": secrets.token_urlsafe(24), "id": secrets.token_hex(8), "engelli": set(),
-             "masa": None, "durum": "disarida"}
+             "engelli_iz": {}, "iz": iz, "dogus": time.time(), "masa": None, "durum": "disarida"}
         kisiler[k["anahtar"]] = k
     kalk(k)
     k.update(okul=okul, okul_key=sade(okul), ders=ders, ders_key=sade(ders),
@@ -394,6 +419,7 @@ def ipucu(veri, k):
 def ayril(veri, k):
     if k["masa"] and veri.get("bildir") is True:
         k["engelli"].add(es(k)["id"])
+        k["engelli_iz"][es(k)["iz"]] = time.time()
         k["masa"]["bildirildi"] = True
     kalk(k)
 
@@ -462,7 +488,7 @@ def oku(dosya, _degisme):
             ham.split(f"<{e}>".encode(), 1)[1].split(f"</{e}>".encode(), 1)[0]).digest()).decode() + "'"
             for e in ("script", "style")}
         csp = (f"default-src 'none'; script-src {ozet['script']}; style-src 'self' {ozet['style']}; font-src 'self'; "
-               "img-src 'self' data:; manifest-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'")
+               "img-src 'self' data:; manifest-src 'self'; require-trusted-types-for 'script'; trusted-types 'none'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'")
         onbellek = "no-store"
     elif dosya == OKUL_DOSYASI:
         onbellek = "public, max-age=86400"
@@ -486,9 +512,11 @@ class Sunucu(ThreadingHTTPServer):
             raise
 
     def process_request_thread(self, istek, adres):
+        acik_baglantilar[istek] = time.time()
         try:
             super().process_request_thread(istek, adres)
         finally:
+            acik_baglantilar.pop(istek, None)
             self.yer.release()
 
     def handle_error(self, istek, adres):
@@ -507,13 +535,20 @@ class Isleyici(BaseHTTPRequestHandler):
             govde = sikisik
         else:
             sikisik = None
+        self.close_connection = True
         with kilit:
-            if not kota_izni(len(govde)):
-                self.close_connection = True
-                return                      # kota bitti: tek bayt bile gönderme
+            # Sınırı aşan adrese ve kota bitince tek bayt bile gönderme
+            if self.command not in ("GET", "HEAD") and not izin(
+                    api_kovalari, self.ziyaretci(), API_HIZI, API_HIZI * SILME_SURESI, len(govde) + YANIT_EKI):
+                return
+            if self.internetten() and not kota_izni(len(govde)):
+                return
         self.send_response(kod)
         basliklar = {"Content-Type": tur, "Content-Length": str(len(govde)), "Cache-Control": onbellek,
-                     "Content-Security-Policy": csp, "X-Content-Type-Options": "nosniff", "X-Surum": surum()}
+                     "Content-Security-Policy": csp, "X-Content-Type-Options": "nosniff", "X-Surum": surum(),
+                     "Cross-Origin-Resource-Policy": "same-origin"}
+        if YAYINDA:
+            basliklar["Strict-Transport-Security"] = "max-age=31536000"
         if sikisik:
             basliklar["Content-Encoding"] = "gzip"
         if tur.startswith("text/html"):
@@ -521,8 +556,6 @@ class Isleyici(BaseHTTPRequestHandler):
                 "X-Frame-Options": "DENY", "Referrer-Policy": "no-referrer",
                 "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=(), screen-wake-lock=(self)",
                 "Cross-Origin-Opener-Policy": "same-origin"}
-            if YAYINDA:
-                basliklar["Strict-Transport-Security"] = "max-age=31536000"
         for ad, deger in basliklar.items():
             self.send_header(ad, deger)
         self.end_headers()
@@ -532,11 +565,30 @@ class Isleyici(BaseHTTPRequestHandler):
     def js(self, kod, nesne):
         self.yanit(kod, json.dumps(nesne, ensure_ascii=False).encode("utf-8", "replace"))
 
+    def send_error(self, kod, *a, **b):
+        """Tanınmayan yöntem ya da bozuk istek: hazır hata sayfası yerine aynı sınırlara bağlı kısa yanıt."""
+        self.close_connection = True
+        if getattr(self, "headers", None) is not None:
+            self.js(405 if kod == 501 else kod, {"hata": "Bu istek kabul edilmiyor."})
+
+    def internetten(self):
+        """Render'ın kendi sağlık kontrolü Cloudflare'den geçmez, veri kotasından düşmez."""
+        return not YAYINDA or "CF-Connecting-IP" in self.headers
+
+    def ozet(self, metin):
+        return hashlib.blake2b(metin.encode("utf-8", "replace"), key=TUZ, digest_size=12).digest()
+
     def ziyaretci(self):
         ip = self.client_address[0]
         if YAYINDA:
             ip = self.headers.get("CF-Connecting-IP") or ip
-        return hashlib.blake2b(ip.encode("utf-8", "replace"), key=TUZ, digest_size=12).digest()
+        try:
+            adres = ipaddress.ip_address(ip)
+            if adres.version == 6:          # bir ev ya da telefon /64'ün tamamını kullanabilir: tek ziyaretçi say
+                ip = str(adres.ipv4_mapped or ipaddress.ip_network((int(adres) >> 64 << 64, 64)))
+        except ValueError:
+            pass
+        return self.ozet(ip)
 
     def do_GET(self):
         self.close_connection = True
@@ -545,7 +597,7 @@ class Isleyici(BaseHTTPRequestHandler):
         ham, sikisik, tur, csp, onbellek = oku(dosya, dosya.stat().st_mtime) if dosya else (b"", b"", "", "", "")
         # Aynı kütüphaneden gelen onlarca kişiye yeter, sürekli indirene yetmez
         with kilit:
-            if not izin(dosya_kovalari, self.ziyaretci(), 20_000, 20e6, len(sikisik or ham) + YANIT_EKI):
+            if not izin(dosya_kovalari, self.ziyaretci(), DOSYA_HIZI, DOSYA_HIZI * SILME_SURESI, len(sikisik or ham) + YANIT_EKI):
                 return
         if yol == "/surum":
             self.js(200, {})                # sürüm başlıkta
@@ -599,9 +651,10 @@ class Isleyici(BaseHTTPRequestHandler):
             return (401, {"hata": "Masan kapandı ve bilgilerin silindi. Yeniden oturabilirsin."}) \
                 if izin(kovalar, ("tahmin", ip), 5, 60) else cok_hizli
         if self.path == "/api/otur":
-            if not izin(kovalar, ("otur", ip), 1, 60):
+            # Yeni kayıt adres başına, masa değiştirme kişi başına sınırlı
+            if not (izin(kisi_kovalari, ("otur", k["id"]), 1 / 15, 6) if k else izin(yeni_kovalari, ip, .15, 90)):
                 return cok_hizli
-            return 200, otur(veri, k)
+            return 200, otur(veri, k, self.ozet(ip.hex() + self.headers.get("User-Agent", "")))
         EYLEMLER[self.path](veri, k)
         return 200, gorunum(k)
 

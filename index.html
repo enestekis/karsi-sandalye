@@ -324,6 +324,7 @@ footer ul { padding-left: 1.2rem; display: grid; gap: .4rem; }
       <p id="son-bulusma" hidden></p>
       <button class="dugme" id="yeniden">Yeni birini bekle</button>
       <button class="baglanti" data-ayril>Başa dön</button>
+      <button class="baglanti" data-bildir>Rahatsız oldum, bir daha eşleştirme</button>
       <div id="kart" class="kagit" role="group" aria-labelledby="kart-baslik" hidden>
         <img src="/simge/180.png" alt="" loading="lazy"><strong id="kart-baslik">Yarın da masan hazır olsun</strong>
         <p>Karşı Sandalye'yi ana ekranına ekle, tek dokunuşla otur.</p>
@@ -334,7 +335,7 @@ footer ul { padding-left: 1.2rem; display: grid; gap: .4rem; }
   <div class="sandalye alt" id="benim"></div>
   <div class="cikis" id="cikis" hidden>
     <button class="baglanti" data-ayril>Masadan kalk</button>
-    <button class="baglanti" id="bildir">Rahatsız oldum, ayrıl ve engelle</button>
+    <button class="baglanti" data-bildir>Rahatsız oldum, ayrıl ve engelle</button>
   </div>
 </div></main>
 <footer><details><summary>Bilgilerime ne oluyor?</summary>
@@ -737,7 +738,7 @@ $("yaz").onsubmit = e => {
 $("yaz").querySelector("input").oninput = () => { $("sohbet-hata").hidden = true; };
 document.querySelectorAll("[data-oy]").forEach(b => b.onclick = () => eylem("oy", { ad: b.dataset.oy }));
 document.querySelectorAll("[data-ayril]").forEach(b => b.onclick = () => eylem("ayril"));
-$("bildir").onclick = () => eylem("ayril", { bildir: true }).then(() => { calisti = false; kartCiz(); });
+document.querySelectorAll("[data-bildir]").forEach(b => b.onclick = () => eylem("ayril", { bildir: true }).then(() => { calisti = false; kartCiz(); }));
 
 localStorage.removeItem("form"); sessionStorage.removeItem("form");   // eski sürümden kalan
 if (telefon) yaz("bekleme-not", "Eşleşene kadar bu sayfada kal. Eşleştikten sonra telefonunu kilitleyebilirsin, sayaç işlemeye devam eder.");
