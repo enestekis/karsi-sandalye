@@ -424,6 +424,12 @@ def ayril(veri, k):
     kalk(k)
 
 
+def baska_ac(veri, k):
+    """Beklerken başka okullara da açılır; bekleme süresi korunur, sırası kaybolmaz."""
+    if k["durum"] == "bekliyor":
+        k["baska"] = True
+
+
 def gorunum(k):
     m = k["masa"]
     if k["durum"] == "bekliyor":
@@ -433,6 +439,7 @@ def gorunum(k):
          "ders": k.get("ders"), "hedef": k.get("hedef"),
          "sure": k.get("dakika"), "tarz": k.get("tarz"), "baska": k.get("baska", False)}
     if k["durum"] == "bekliyor":
+        g["bekledi"] = int(time.time() - k["bekleme"])
         g["okulda"] = sum(1 for x in kisiler.values() if x is not k and x["durum"] == "masada"
                           and x["okul_key"] == k["okul_key"] and x["masa"]["evre"] in ("calisma", "mola"))
     if m:
@@ -457,7 +464,7 @@ def gorunum(k):
     return g
 
 
-EYLEMLER = {"/api/sinyal": sinyal, "/api/oy": oy, "/api/mesaj": mesaj, "/api/ipucu": ipucu, "/api/ayril": ayril,
+EYLEMLER = {"/api/sinyal": sinyal, "/api/oy": oy, "/api/mesaj": mesaj, "/api/ipucu": ipucu, "/api/ayril": ayril, "/api/baska": baska_ac,
             "/api/durum": lambda veri, k: None}
 
 
