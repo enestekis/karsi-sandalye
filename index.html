@@ -89,6 +89,8 @@ fieldset { border: 0; padding: 0; min-width: 0; }
 .onay { display: flex; gap: .6rem; align-items: flex-start; }
 .onay input { width: 1.2rem; height: 1.2rem; margin-top: .15rem; accent-color: var(--abajur); flex: none; }
 
+.onerilen { display: inline-block; padding: 0 .5rem; border-radius: 6px; background: var(--isik); font-size: .875rem; line-height: 1.5; white-space: nowrap; }
+
 .dugme { border: 2px solid transparent; border-radius: 8px; padding: .65rem 1.1rem; font-weight: 700; cursor: pointer; background: var(--abajur); color: #fff; }
 .dugme:hover { background: #0f6049; }
 .dugme.sade { background: none; border-color: currentColor; color: var(--murekkep); }
@@ -278,7 +280,7 @@ footer ul { padding-left: 1.2rem; display: grid; gap: .4rem; }
         <fieldset><legend>Molada</legend><div class="secenek">
           <label><input type="radio" name="tarz" value="sohbet" checked><span>Sohbet olur</span></label>
           <label><input type="radio" name="tarz" value="sessiz"><span>Sessiz kalayım</span></label></div></fieldset>
-        <label class="onay"><input type="checkbox" name="baska"><span>Okulumda çalışan yoksa başka okuldan biriyle eşleştir.
+        <label class="onay"><input type="checkbox" name="baska"><span>Okulumda çalışan yoksa başka okuldan biriyle eşleştir. <b class="onerilen">Önerilen</b>
           <span class="not">Karşındaki okulunun adını görür.</span></span></label>
         <label class="onay"><input type="checkbox" name="onay" required><span>Kütüphanedeyim ve 18 yaşından büyüğüm.</span></label>
         <p class="hata" id="form-hata" role="alert" hidden></p>
