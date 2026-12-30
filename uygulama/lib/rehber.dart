@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'masa.dart';
 import 'metinler.dart';
 import 'sunucu.dart';
 import 'tema.dart';
@@ -37,7 +38,12 @@ class _IlkAcilisState extends State<IlkAcilis> {
                             child: Text(son ? 'Masanın kuralları' : rehber[_adim].$1, style: baslikYazisi.copyWith(fontSize: 28)),
                           ),
                           const SizedBox(height: 12),
-                          if (son) const Maddeler(kurallar) else Text(rehber[_adim].$2),
+                          if (son) ...const [
+                            Text('“Kabul ediyorum”a basınca bu kuralları ve bilgilerinin gizlilik sayfasında anlatıldığı gibi kullanılmasını kabul edersin.'),
+                            SizedBox(height: 12),
+                            Maddeler(kurallar),
+                          ] else
+                            Text(rehber[_adim].$2),
                         ],
                       ),
                     ),
@@ -51,6 +57,7 @@ class _IlkAcilisState extends State<IlkAcilis> {
                   crossAxisAlignment: WrapCrossAlignment.center,
                   spacing: 16,
                   children: [
+                    if (son) const GizlilikBaglantisi(renk: Renk.kagit),
                     if (_adim > 0) TextButton(onPressed: () => setState(() => _adim--), child: const Text('Geri')),
                     Text('${_adim + 1} / ${rehber.length + 1}', style: const TextStyle(color: Renk.kagit)),
                     FilledButton(
@@ -90,7 +97,67 @@ class Maddeler extends StatelessWidget {
   );
 }
 
-void bilgiAc(BuildContext context, String baslik, List<String> satirlar, {bool tamami = false}) => showModalBottomSheet<void>(
+/// Tarayıcı ya da posta uygulaması açılamazsa uygulama yine de çalışmalı.
+Future<void> disaridaAc(Uri adres) async {
+  try {
+    await launchUrl(adres, mode: LaunchMode.externalApplication);
+  } catch (_) {}
+}
+
+final _baglanti = TextButton.styleFrom(foregroundColor: Renk.murekkep, padding: EdgeInsets.zero);
+
+class GizlilikBaglantisi extends StatelessWidget {
+  const GizlilikBaglantisi({super.key, this.renk = Renk.murekkep});
+  final Color renk;
+  @override
+  Widget build(BuildContext context) => TextButton(
+    style: _baglanti.copyWith(foregroundColor: WidgetStatePropertyAll(renk)),
+    onPressed: () => disaridaAc(Uri.parse('$sunucuAdresi/gizlilik')),
+    child: const Text('Gizlilik sayfasını aç'),
+  );
+}
+
+void gizlilikAc(BuildContext context, Masa masa) => bilgiAc(context, 'Bilgilerime ne oluyor?', gizlilik, alt: [
+  const GizlilikBaglantisi(),
+  TextButton(
+    style: _baglanti.copyWith(foregroundColor: const WidgetStatePropertyAll(Renk.uyari)),
+    onPressed: () => _silmeyiSor(context, masa),
+    child: const Text('Onayımı geri çek ve bilgilerimi sil'),
+  ),
+]);
+
+Future<void> _silmeyiSor(BuildContext context, Masa masa) async {
+  final gezgin = Navigator.of(context);
+  final evet = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: const Text('Bu telefondaki bilgiler silinsin mi?'),
+      content: const SingleChildScrollView(child: Text(silmeUyarisi)),
+      actions: [
+        TextButton(style: _baglanti, onPressed: () => Navigator.pop(context, false), child: const Text('Vazgeç')),
+        TextButton(
+          style: TextButton.styleFrom(foregroundColor: Renk.uyari),
+          onPressed: () => Navigator.pop(context, true),
+          child: const Text('Sil'),
+        ),
+      ],
+    ),
+  );
+  if (evet != true) return;
+  gezgin.pop();
+  await masa.bilgileriSil();
+}
+
+void iletisimAc(BuildContext context) => bilgiAc(context, 'Bize ulaş', iletisim, alt: [
+  const SelectableText(destekAdresi, style: TextStyle(fontWeight: FontWeight.w700)),
+  TextButton(
+    style: _baglanti,
+    onPressed: () => disaridaAc(Uri(scheme: 'mailto', path: destekAdresi)),
+    child: const Text('E-posta yaz'),
+  ),
+]);
+
+void bilgiAc(BuildContext context, String baslik, List<String> satirlar, {List<Widget> alt = const []}) => showModalBottomSheet<void>(
   context: context,
   isScrollControlled: true,
   useSafeArea: true,
@@ -105,12 +172,7 @@ void bilgiAc(BuildContext context, String baslik, List<String> satirlar, {bool t
             Text(baslik, style: baslikYazisi.copyWith(fontSize: 24)),
             const SizedBox(height: 12),
             Maddeler(satirlar),
-            if (tamami)
-              TextButton(
-                style: TextButton.styleFrom(foregroundColor: Renk.murekkep, padding: EdgeInsets.zero),
-                onPressed: () => launchUrl(Uri.parse('$sunucuAdresi/gizlilik'), mode: LaunchMode.externalApplication),
-                child: const Text('Gizlilik sayfasının tamamı'),
-              ),
+            ...alt,
           ],
         ),
       ),

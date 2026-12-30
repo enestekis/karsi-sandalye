@@ -10,6 +10,7 @@ Aynı kod iki telefonda da çalışır.
 |---|---|
 | Uygulamanın kodu | `uygulama/` (bu klasör) |
 | Mağaza yazıları, inceleme notu, veri beyanı | [`magaza/magaza-metinleri.md`](../magaza/magaza-metinleri.md) |
+| Apple'ın zorunlu şartları, madde madde | [`magaza/apple-kurallari.md`](../magaza/apple-kurallari.md) |
 | App Store görüntüleri (1290 x 2796) | [`magaza/appstore/`](../magaza/appstore) |
 | Google Play görüntüleri, simge, kapak | [`magaza/play/`](../magaza/play) |
 | Karekod, afiş, yapışkan not | [`karekod/`](../karekod) |
@@ -34,7 +35,7 @@ Hepsini almak için: `git clone -b iphone-uygulamasi https://github.com/enesteki
 
 ## 1. Mac'te açma
 
-Gerekenler: Xcode ve Flutter 3.44.6 ya da daha yenisi.
+Gerekenler: Xcode 26 ya da daha yenisi (Apple eskisiyle yapılan paketi almıyor) ve Flutter 3.44.6 ya da daha yenisi.
 
 ```
 flutter pub get
@@ -115,7 +116,7 @@ flutter build appbundle
 
 # Yayından önce eksik olanlar
 
-- Destek e-postası: Render'da `ILETISIM_EPOSTA` değişkenine yazılınca gizlilik sayfasında görünür. Depoya yazma
+- [Apple kontrol listesi](../magaza/apple-kurallari.md) içindeki açık maddeler
 - KVKK için veri sorumlusunun kim olarak yazılacağı ve metnin bir hukukçuya gösterilmesi
 - iPhone derlemesi ve gerçek telefonlarda deneme
 

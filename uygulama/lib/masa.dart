@@ -40,7 +40,7 @@ class Masa extends ChangeNotifier {
   final Sunucu sunucu;
   final Cihaz cihaz;
   final SharedPreferences depo;
-  final form = FormBilgisi();
+  FormBilgisi form = FormBilgisi();
 
   Map<String, dynamic> g = {'durum': 'disarida'};
   bool baglantiYok = false, mesgul = false;
@@ -76,6 +76,21 @@ class Masa extends ChangeNotifier {
 
   Future<void> kurallariKabulEt() async {
     await depo.setBool('kurallar', true);
+    notifyListeners();
+  }
+
+  /// Kural onayını geri çeker ve telefonda tutulan her şeyi siler. Uygulama ilk açılışa döner.
+  Future<void> bilgileriSil() async {
+    tekAyarla(null);
+    for (final k in ['kurallar', 'anahtar', 'cihaz', 'engeller', 'gunluk-kod', 'tek']) {
+      await depo.remove(k);
+    }
+    if (_bitti) return;
+    _anahtar = null;
+    form = FormBilgisi();
+    formHatasi = null;
+    g = {'durum': 'disarida'};
+    sunucu.cihazKodu = gunlukKod(depo, DateTime.now());
     notifyListeners();
   }
 

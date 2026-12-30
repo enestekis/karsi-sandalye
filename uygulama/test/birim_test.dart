@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:karsi_sandalye/main.dart';
 import 'package:karsi_sandalye/masa.dart';
 import 'package:karsi_sandalye/okul.dart';
 import 'package:karsi_sandalye/sunucu.dart';
@@ -84,6 +85,50 @@ void main() {
     expect((l.length, l.first, l.last), (100, 'eski1', '0123456789abcdef'));
     expect(s.son['cihaz'], matches(r'^[0-9a-f]{32}$'));
     expect(kaliciKod(depo), s.son['cihaz'], reason: 'kod her oturuşta aynı kalmalı');
+    m.dispose();
+  });
+
+  test('onay geri çekilince telefonda bilgi kalmaz, yeni kod üretilir', () async {
+    SharedPreferences.setMockInitialValues({'kurallar': true, 'anahtar': 'x', 'engeller': ['a'], 'tek': 1, 'cihaz': 'ab' * 16});
+    final depo = await SharedPreferences.getInstance();
+    final m = Masa(SahteSunucu(), SahteCihaz(), depo)..form.ders = 'Fizik';
+    expect(m.kurallarTamam, isTrue);
+    await m.bilgileriSil();
+    expect((m.kurallarTamam, m.form.ders), (false, ''));
+    expect(depo.getKeys(), {'gunluk-kod'});
+    expect(kaliciKod(depo), isNot('ab' * 16));
+    m.dispose();
+  });
+
+  testWidgets('kurallar ekranında gizlilik bağlantısı, ana ekranda iletişim ve silme var', (t) async {
+    SharedPreferences.setMockInitialValues({});
+    final m = Masa(SahteSunucu(), SahteCihaz(), await SharedPreferences.getInstance());
+    await t.pumpWidget(Uygulama(m));
+    for (var i = 0; i < 3; i++) {
+      await t.tap(find.text('Devam'));
+      await t.pumpAndSettle();
+    }
+    expect(find.text('Gizlilik sayfasını aç'), findsOneWidget);
+    await t.tap(find.text('Kabul ediyorum'));
+    await t.pumpAndSettle();
+    Future<void> bas(String yazi) async {
+      await t.ensureVisible(find.text(yazi));
+      await t.pumpAndSettle();
+      await t.tap(find.text(yazi));
+      await t.pumpAndSettle();
+    }
+
+    await bas('Bize ulaş');
+    expect(find.text('karsisandalye@gmail.com'), findsOneWidget);
+    await t.tapAt(const Offset(5, 5));
+    await t.pumpAndSettle();
+    await bas('Bilgilerime ne oluyor?');
+    await bas('Onayımı geri çek ve bilgilerimi sil');
+    await bas('Vazgeç');
+    expect(m.kurallarTamam, isTrue);
+    await bas('Onayımı geri çek ve bilgilerimi sil');
+    await bas('Sil');
+    expect(find.text('Masana otur'), findsOneWidget);
     m.dispose();
   });
 

@@ -129,8 +129,9 @@ class _AnaEkranState extends State<AnaEkran> with WidgetsBindingObserver {
                       Wrap(
                         alignment: WrapAlignment.center,
                         children: [
-                          TextButton(onPressed: () => bilgiAc(context, 'Bilgilerime ne oluyor?', gizlilik, tamami: true), child: const Text('Bilgilerime ne oluyor?')),
+                          TextButton(onPressed: () => gizlilikAc(context, masa), child: const Text('Bilgilerime ne oluyor?')),
                           TextButton(onPressed: () => bilgiAc(context, 'Masanın kuralları', kurallar), child: const Text('Kurallar')),
+                          TextButton(onPressed: () => iletisimAc(context), child: const Text('Bize ulaş')),
                         ],
                       ),
                   ],

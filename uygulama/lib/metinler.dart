@@ -22,6 +22,18 @@ const gizlilik = [
   'Sunucu, Render şirketinin Almanya\'daki altyapısında çalışır. Render, IP adresin gibi bağlantı bilgilerini kendi kurallarına göre işleyebilir.',
 ];
 
+const destekAdresi = 'karsisandalye@gmail.com';
+
+const iletisim = [
+  'Sorun, önerin ya da bilgilerinin silinmesiyle ilgili isteğin için bize yaz.',
+  'Seni rahatsız eden biri hâlâ masandaysa önce “Şikâyet et ya da engelle” düğmesini kullan: masada yazdıkları ancak o zaman bize ulaşır.',
+  'Tehlikede olduğunu düşünüyorsan bizi bekleme, 112\'yi ara.',
+];
+
+const silmeUyarisi =
+    'Kural onayın, engellediklerinin listesi, sayacın ve rastgele kodların bu telefondan silinir. Engellediğin kişilerle yeniden eşleşebilirsin. '
+    'Masadaki bilgilerin sunucudan zaten en geç 10 dakikada silinir. Şikâyet kayıtları 7 ile 30 gün, uzaklaştırılan telefonların kodu engel sürdükçe kalır.';
+
 const sikayetNedenleri = {
   'hakaret': 'Hakaret ya da taciz',
   'cinsel': 'Cinsel içerik',
