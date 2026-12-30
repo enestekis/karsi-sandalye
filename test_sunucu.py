@@ -140,9 +140,10 @@ class Suzgec(Temel):
 class Gizlilik(Temel):
     def test_adres_yerlesir_ve_kacislanir(self):
         with mock.patch.dict(s.os.environ, {"ILETISIM_EPOSTA": "<b>x@ornek.test"}):
-            sayfa = s.oku.__wrapped__(s.GIZLILIK, 0)[0].decode()
-        self.assertIn("&lt;b&gt;x@ornek.test", sayfa)
-        self.assertNotIn("{{", sayfa)
+            for dosya in (s.GIZLILIK, s.COCUK):
+                sayfa = s.oku.__wrapped__(dosya, 0)[0].decode()
+                self.assertIn("&lt;b&gt;x@ornek.test", sayfa)
+                self.assertNotIn("{{", sayfa)
 
 
 class Bildirim(Temel):
