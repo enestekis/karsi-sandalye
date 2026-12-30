@@ -21,7 +21,7 @@ Google, **anonim ya da rastgele sohbet** uygulamalarından Temmuz 2026'dan beri 
 
 1. **[Reşit olmayanları engelleme](https://support.google.com/googleplay/android-developer/answer/16302250).** Play Console'da hedef yaş olarak **yalnızca 18 ve üzeri** seçilir, aynı ekranda reşit olmayanların erişimini kısıtlayan kutu (Restrict Minor Access) işaretlenir.
 2. **[Çocuk güvenliği standartları](https://support.google.com/googleplay/android-developer/answer/14747720).** Play Console bir sayfa adresi, uygulama içi şikâyet yolu, yasalara uyma beyanı ve sorumlu bir kişi ister.
-   - Sayfa: `https://karsi-sandalye.onrender.com/cocuk-guvenligi` (göndermeden önce açıldığını kontrol et)
+   - Sayfa: `https://karsi-sandalye.onrender.com/cocuk-guvenligi`. **Henüz yayında değil**, `cocuk-guvenligi` dalında bekliyor. Başvurudan önce site sahibine haber ver, o yayına alacak; açıldığını görmeden gönderme. Uygulamadaki "Kurallar" bölümü de bu adresi açıyor.
    - Sorumlu kişi: adı ve iletişim bilgisi Play Console'a yazılır. Gerçekten yanıt verecek biri olmalı.
    - Beyanlar doğru olmalı: sayfada yazanları gerçekten yapacağız.
 
