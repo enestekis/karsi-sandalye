@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'metinler.dart';
+import 'sunucu.dart';
 import 'tema.dart';
 
 /// İlk açılış: üç adımlık tanıtım, sonra kabul edilmesi gereken kurallar.
@@ -88,7 +90,7 @@ class Maddeler extends StatelessWidget {
   );
 }
 
-void bilgiAc(BuildContext context, String baslik, List<String> satirlar) => showModalBottomSheet<void>(
+void bilgiAc(BuildContext context, String baslik, List<String> satirlar, {bool tamami = false}) => showModalBottomSheet<void>(
   context: context,
   isScrollControlled: true,
   useSafeArea: true,
@@ -103,6 +105,12 @@ void bilgiAc(BuildContext context, String baslik, List<String> satirlar) => show
             Text(baslik, style: baslikYazisi.copyWith(fontSize: 24)),
             const SizedBox(height: 12),
             Maddeler(satirlar),
+            if (tamami)
+              TextButton(
+                style: TextButton.styleFrom(foregroundColor: Renk.murekkep, padding: EdgeInsets.zero),
+                onPressed: () => launchUrl(Uri.parse('$sunucuAdresi/gizlilik'), mode: LaunchMode.externalApplication),
+                child: const Text('Gizlilik sayfasının tamamı'),
+              ),
           ],
         ),
       ),

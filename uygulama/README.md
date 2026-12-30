@@ -4,6 +4,27 @@ Flutter ile yazıldı (3.44.6). Site ile aynı sunucuya bağlanır, bu yüzden s
 
 Aynı kod iki telefonda da çalışır.
 
+# Nerede ne var
+
+| Ne | Yeri |
+|---|---|
+| Uygulamanın kodu | `uygulama/` (bu klasör) |
+| Mağaza yazıları, inceleme notu, veri beyanı | [`magaza/magaza-metinleri.md`](../magaza/magaza-metinleri.md) |
+| App Store görüntüleri (1290 x 2796) | [`magaza/appstore/`](../magaza/appstore) |
+| Google Play görüntüleri, simge, kapak | [`magaza/play/`](../magaza/play) |
+| Karekod, afiş, yapışkan not | [`karekod/`](../karekod) |
+| Gizlilik sayfası (henüz yayında değil) | `gizlilik-sayfasi` dalı, `gizlilik.html` |
+| Sitenin ve sunucunun kodu | `sunucu.py`, `index.html` |
+
+Hepsini almak için: `git clone -b iphone-uygulamasi https://github.com/enestekis/karsi-sandalye.git`
+
+# Çalışma kuralları
+
+- **`main` dalına doğrudan gönderme.** `main`'e giren her şey birkaç dakika içinde canlı siteye çıkar ve o an açık olan masaları kapatır. Değişikliğini kendi dalında yap, sonra "pull request" aç.
+- Bu depo **herkese açık**. İmza dosyası (`.jks`, `.p12`, `.mobileprovision`), `key.properties`, `.env`, şifre, mağaza hesabı bilgisi ve gerçek kişilere ait e-posta ya da ekran görüntüsü koyma. Bir şey yanlışlıkla girerse silmek yetmez, geçmişte kalır: şifreyi ya da anahtarı hemen değiştir.
+- Derlenmiş paketleri de (`.apk`, `.aab`, `.ipa`) koyma; içlerinde derleyen bilgisayarın kullanıcı adı kalabilir.
+- Mağazaya bu deponun bağlantısını yazma. Site bağlantısı olarak `https://karsi-sandalye.onrender.com` kullan.
+
 | | Durum |
 |---|---|
 | Android | Derlendi; Android sanal telefonda siteyle eşleşme, bildirim ve şikâyet e-postası denendi. Gerçek telefonda açılmadı. |
@@ -95,8 +116,9 @@ flutter build appbundle --dart-define=DESTEK=destek@ornek.com
 # Yayından önce eksik olanlar
 
 - Destek e-postası
-- İnternette duran bir gizlilik sayfası (iki mağaza da bağlantı ister)
-- Gerçek uygulamadan alınmış mağaza görüntüleri (şimdiki görseller siteden)
+- Gizlilik sayfasının yayını. Hazır ve denendi; destek e-postası ve tarih yazılınca `main`'e alınacak. Adresi `https://karsi-sandalye.onrender.com/gizlilik` olacak, uygulamadaki bağlantı da oraya gider
+- KVKK için veri sorumlusunun kim olarak yazılacağı ve metnin bir hukukçuya gösterilmesi
+- iPhone derlemesi ve gerçek telefonlarda deneme
 
 # Dosyalar
 

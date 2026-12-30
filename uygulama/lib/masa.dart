@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -11,6 +12,16 @@ class FormBilgisi {
   String okul = '', ders = '', hedef = '', tarz = 'sohbet';
   int dakika = 25;
   bool baska = false, onay = false;
+}
+
+/// Her gün değişen rastgele kod: telefonları ayırt eder ama kimseyi günler boyunca izlemez.
+String gunlukKod(SharedPreferences depo, DateTime an) {
+  final gun = '${an.year}-${an.month}-${an.day}';
+  final kayit = depo.getString('gunluk-kod')?.split(' ');
+  if (kayit != null && kayit.first == gun) return kayit.last;
+  final kod = Random.secure().nextInt(1 << 32).toRadixString(36);
+  unawaited(depo.setString('gunluk-kod', '$gun $kod'));
+  return kod;
 }
 
 /// Masanın durumu ve sunucuyla eşitlenmesi. Kurallar sunucudadır; burası gösterir ve sorar.
@@ -56,6 +67,7 @@ class Masa extends ChangeNotifier {
   }
 
   void basla() {
+    sunucu.cihazKodu = gunlukKod(depo, DateTime.now());
     unawaited(_zamanIzniBak());
     _anahtar = depo.getString('anahtar');
     final tek = depo.getInt('tek');

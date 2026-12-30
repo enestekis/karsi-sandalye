@@ -130,7 +130,7 @@ class _AnaEkranState extends State<AnaEkran> with WidgetsBindingObserver {
                       Wrap(
                         alignment: WrapAlignment.center,
                         children: [
-                          TextButton(onPressed: () => bilgiAc(context, 'Bilgilerime ne oluyor?', gizlilik), child: const Text('Bilgilerime ne oluyor?')),
+                          TextButton(onPressed: () => bilgiAc(context, 'Bilgilerime ne oluyor?', gizlilik, tamami: true), child: const Text('Bilgilerime ne oluyor?')),
                           TextButton(onPressed: () => bilgiAc(context, 'Masanın kuralları', kurallar), child: const Text('Kurallar')),
                         ],
                       ),
@@ -191,6 +191,12 @@ class _GirisState extends State<Giris> {
     super.dispose();
   }
 
+  /// Formda bir şey değişince eski uyarı kalkar.
+  void _degis(VoidCallback f) => setState(() {
+    _eksik = null;
+    f();
+  });
+
   void _gonder() {
     FocusScope.of(context).unfocus();
     setState(
@@ -223,19 +229,19 @@ class _GirisState extends State<Giris> {
       ),
       segments: [for (final MapEntry(:key, :value) in secenekler.entries) ButtonSegment(value: key, label: Text(value))],
       selected: {secili},
-      onSelectionChanged: (s) => setState(() => sec(s.first)),
+      onSelectionChanged: (s) => _degis(() => sec(s.first)),
     ),
   );
 
   Widget _onay(bool deger, ValueChanged<bool> degis, Widget metin) => MergeSemantics(
     child: InkWell(
-      onTap: () => setState(() => degis(!deger)),
+      onTap: () => _degis(() => degis(!deger)),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 4),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Checkbox(value: deger, onChanged: (d) => setState(() => degis(d!))),
+            Checkbox(value: deger, onChanged: (d) => _degis(() => degis(d!))),
             Expanded(child: Padding(padding: const EdgeInsets.only(top: 11), child: metin)),
           ],
         ),
@@ -267,7 +273,7 @@ class _GirisState extends State<Giris> {
               InkWell(
                 onTap: () async {
                   final ad = await Navigator.push<String>(context, MaterialPageRoute(builder: (_) => const OkulSec(), fullscreenDialog: true));
-                  if (ad != null && mounted) setState(() => form.okul = ad);
+                  if (ad != null && mounted) _degis(() => form.okul = ad);
                 },
                 child: InputDecorator(
                   decoration: const InputDecoration(suffixIcon: Icon(Icons.expand_more)),
@@ -281,7 +287,7 @@ class _GirisState extends State<Giris> {
                 buildCounter: sayacsiz,
                 textInputAction: TextInputAction.next,
                 decoration: const InputDecoration(hintText: 'Örneğin Fizik 1'),
-                onChanged: (m) => form.ders = m,
+                onChanged: (m) => _degis(() => form.ders = m),
               ),
               _etiket('Bugünkü hedefin'),
               TextField(

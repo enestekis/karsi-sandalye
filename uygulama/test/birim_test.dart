@@ -70,6 +70,14 @@ void main() {
     m.dispose();
   });
 
+  test('cihaz kodu gün içinde aynı kalır, ertesi gün değişir', () async {
+    SharedPreferences.setMockInitialValues({});
+    final depo = await SharedPreferences.getInstance();
+    final a = gunlukKod(depo, DateTime(2027, 1, 5, 9));
+    expect(gunlukKod(depo, DateTime(2027, 1, 5, 23)), a);
+    expect(gunlukKod(depo, DateTime(2027, 1, 6)), isNot(a));
+  });
+
   test('sunucu anahtarı tanımazsa uygulama forma döner, bağlantı koparsa masada kalır', () async {
     SharedPreferences.setMockInitialValues({'anahtar': 'eski'});
     final depo = await SharedPreferences.getInstance();

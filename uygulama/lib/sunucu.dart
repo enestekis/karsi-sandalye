@@ -24,6 +24,10 @@ class SunucuHatasi implements Exception {
 class Sunucu {
   Sunucu([this.adres = sunucuAdresi]);
   final String adres;
+
+  /// Aynı kütüphane ağındaki telefonları ayırt eder. Sunucu engeli ağ adresi ve bu bilgiyle tanır;
+  /// herkes aynı görünürse bir kişiyi engellemek diğerlerini de engellerdi.
+  set cihazKodu(String kod) => _istemci.userAgent = 'KarsiSandalye-Uygulama/1.0 ($kod)';
   final _istemci = HttpClient()
     ..connectionTimeout = const Duration(seconds: 10)
     ..userAgent = 'KarsiSandalye-Uygulama/1.0';

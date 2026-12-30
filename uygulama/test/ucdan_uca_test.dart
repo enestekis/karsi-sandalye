@@ -59,7 +59,7 @@ void main() {
   Future<void> cek(String ad) async {
     final k = Platform.environment['EKRAN'];
     if (k == null) return;
-    final r = (await (kok.currentContext!.findRenderObject()! as RenderRepaintBoundary).toImage(pixelRatio: 2));
+    final r = (await (kok.currentContext!.findRenderObject()! as RenderRepaintBoundary).toImage(pixelRatio: double.parse(Platform.environment['ORAN'] ?? '2')));
     final b = await r.toByteData(format: ui.ImageByteFormat.png);
     File('$k/$ad.png').writeAsBytesSync(b!.buffer.asUint8List());
   }
@@ -116,6 +116,7 @@ void main() {
     await t.pump(const Duration(milliseconds: 600));
     final okul = masa.form.okul;
     expect(okul, contains('Orta Doğu'));
+    expect(find.text('Okulunu seç.'), findsNothing, reason: 'okul seçilince uyarı kalkmalı');
     await t.enterText(find.byType(TextField).at(0), 'Fizik 1');
     await t.enterText(find.byType(TextField).at(1), '3. ünitenin soruları');
     await dokun(t, find.text('Kütüphanedeyim ve 18 yaşından büyüğüm.'));
@@ -205,7 +206,17 @@ void main() {
       'okul': okul, 'ders': 'fizik 1', 'hedef': '', 'dakika': 25, 'tarz': 'sohbet', 'baska': false, 'onay': true,
     });
     expect(y['durum'], 'bekliyor', reason: 'engellenen kişi yeniden karşısına gelmemeli');
-    await dokun(t, find.text('Vazgeç'));
+    await site.iste('ayril');
+
+    // Engel, aynı ağdaki başka bir uygulama kullanıcısını etkilemez
+    final baska = Sunucu()..cihazKodu = 'baska-telefon';
+    final b = await baska.iste('otur', {
+      'okul': okul, 'ders': 'kimya', 'hedef': '', 'dakika': 25, 'tarz': 'sohbet', 'baska': false, 'onay': true,
+    });
+    expect(b['durum'], 'masada', reason: 'aynı ağdaki başka biri engelli sayılmamalı');
+    await bekle(t, find.text('Masadan kalk'));
+    baska.kapat();
+    await dokun(t, find.text('Masadan kalk'));
     await bekle(t, find.text('Masaya otur'));
     expect(t.takeException(), isNull);
     masa.dispose();

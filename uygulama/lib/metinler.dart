@@ -20,7 +20,7 @@ const gizlilik = [
   'Ad, e-posta ya da konum istemiyoruz. Yazdıkların yalnızca sunucunun geçici belleğinde durur; bir veritabanına ya da dosyaya kaydedilmez.',
   'Mesajlar en geç 10 dakika sonra silinir. Masa kapanırsa hemen silinir.',
   'Okulun, dersin, hedefin ve rumuzun masadan kalkınca hemen silinir. Masa kendiliğinden kapanırsa onlar da ipuçları da 10 dakika içinde silinir.',
-  'Telefonunda yalnızca masana dönmeni sağlayan rastgele bir anahtar, kuralları kabul ettiğin bilgisi ve beklerken başlattığın sayacın bitiş saati tutulur. Reklam ve izleme yoktur.',
+  'Telefonunda yalnızca masana dönmeni sağlayan rastgele bir anahtar, kuralları kabul ettiğin bilgisi, beklerken başlattığın sayacın bitiş saati ve aynı ağdaki telefonları ayırt eden, her gün değişen rastgele bir kod tutulur. Reklam ve izleme yoktur.',
   'Her gün kaç kişinin masaya oturduğunu, 1 dakika beklediğini ve eşleştiğini sayıyoruz. Bu sayılarda okul, kişi ya da yazdığın bir şey yer almaz.',
   'Sunucu, Render şirketinin Almanya\'daki altyapısında çalışır. Render, IP adresin gibi bağlantı bilgilerini kendi kurallarına göre işleyebilir.',
 ];
