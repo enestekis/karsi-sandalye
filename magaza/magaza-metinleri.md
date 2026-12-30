@@ -53,7 +53,7 @@ Rahat ve güvenli
 
 Bu not eşleşmenin anonim olduğunu açıkça söylüyor. Saklarsak sonradan kaldırılma riski doğar.
 
-Apple'ın kuralları madde madde: [`apple-kurallari.md`](apple-kurallari.md)
+Kurallar madde madde: [Apple](apple-kurallari.md), [Google Play](play-kurallari.md)
 
 ## Veri beyanı (iki mağaza da sorar)
 

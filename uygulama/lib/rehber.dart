@@ -107,13 +107,15 @@ Future<void> disaridaAc(Uri adres) async {
 final _baglanti = TextButton.styleFrom(foregroundColor: Renk.murekkep, padding: EdgeInsets.zero);
 
 class GizlilikBaglantisi extends StatelessWidget {
-  const GizlilikBaglantisi({super.key, this.renk = Renk.murekkep});
+  const GizlilikBaglantisi({super.key, this.renk = Renk.murekkep}) : _yol = 'gizlilik', _yazi = 'Gizlilik sayfasını aç';
+  const GizlilikBaglantisi.cocuk({super.key}) : renk = Renk.murekkep, _yol = 'cocuk-guvenligi', _yazi = 'Çocuk güvenliği sayfasını aç';
+  final String _yol, _yazi;
   final Color renk;
   @override
   Widget build(BuildContext context) => TextButton(
     style: _baglanti.copyWith(foregroundColor: WidgetStatePropertyAll(renk)),
-    onPressed: () => disaridaAc(Uri.parse('$sunucuAdresi/gizlilik')),
-    child: const Text('Gizlilik sayfasını aç'),
+    onPressed: () => disaridaAc(Uri.parse('$sunucuAdresi/$_yol')),
+    child: Text(_yazi),
   );
 }
 

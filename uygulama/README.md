@@ -11,6 +11,7 @@ Aynı kod iki telefonda da çalışır.
 | Uygulamanın kodu | `uygulama/` (bu klasör) |
 | Mağaza yazıları, inceleme notu, veri beyanı | [`magaza/magaza-metinleri.md`](../magaza/magaza-metinleri.md) |
 | Apple'ın zorunlu şartları, madde madde | [`magaza/apple-kurallari.md`](../magaza/apple-kurallari.md) |
+| Google Play'in zorunlu şartları, madde madde | [`magaza/play-kurallari.md`](../magaza/play-kurallari.md) |
 | App Store görüntüleri (1290 x 2796) | [`magaza/appstore/`](../magaza/appstore) |
 | Google Play görüntüleri, simge, kapak | [`magaza/play/`](../magaza/play) |
 | Karekod, afiş, yapışkan not | [`karekod/`](../karekod) |
@@ -116,7 +117,7 @@ flutter build appbundle
 
 # Yayından önce eksik olanlar
 
-- [Apple kontrol listesi](../magaza/apple-kurallari.md) içindeki açık maddeler
+- [Apple](../magaza/apple-kurallari.md) ve [Google Play](../magaza/play-kurallari.md) kontrol listelerindeki açık maddeler
 - KVKK için veri sorumlusunun kim olarak yazılacağı ve metnin bir hukukçuya gösterilmesi
 - iPhone derlemesi ve gerçek telefonlarda deneme
 

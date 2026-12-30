@@ -7,6 +7,7 @@ const rehber = [
 const kurallar = [
   '18 yaşından büyük olmalısın.',
   'Hakaret, taciz, cinsel içerik, tehdit ve nefret söylemi yasaktır. Bunlara hiç hoşgörü gösterilmez.',
+  'Çocukların cinsel istismarı ve sömürüsü kesinlikle yasaktır. Öğrenirsek yetkili makamlara bildiririz.',
   'Telefon numarası, kullanıcı adı ve bağlantı paylaşma.',
   'Biri seni rahatsız ederse engelle ya da şikâyet et. Şikâyetler incelenir, kuralları çiğneyen telefon uzaklaştırılabilir.',
   'Tanışmaya karar verirseniz yalnızca kalabalık ve açık bir yerde buluşun.',
