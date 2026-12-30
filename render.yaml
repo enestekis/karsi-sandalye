@@ -4,9 +4,16 @@ services:
     runtime: python
     plan: 0.5c-512mb
     region: frankfurt
-    buildCommand: python -m py_compile sunucu.py
+    buildCommand: python -m py_compile sunucu.py suzgec.py
     startCommand: python sunucu.py
     healthCheckPath: /surum
     envVars:
       - key: PYTHON_VERSION
         value: 3.14.10
+      # Değerleri Render panelinden girilir, herkese açık depoya yazılmaz
+      - key: ILETISIM_EPOSTA
+        sync: false
+      - key: VERI_SORUMLUSU
+        sync: false
+      - key: YASAKLI_KODLAR
+        sync: false
