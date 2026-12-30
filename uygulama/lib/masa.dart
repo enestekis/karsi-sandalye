@@ -23,6 +23,9 @@ class Masa extends ChangeNotifier {
 
   Map<String, dynamic> g = {'durum': 'disarida'};
   bool baglantiYok = false, mesgul = false;
+
+  /// Telefon bildirimi geciktirebilir; ekranda düzeltme düğmesi çıkar (yalnızca Android).
+  bool bildirimGecikir = false;
   String? formHatasi;
   DateTime? bitis, tekBitis;
 
@@ -53,6 +56,7 @@ class Masa extends ChangeNotifier {
   }
 
   void basla() {
+    unawaited(_zamanIzniBak());
     _anahtar = depo.getString('anahtar');
     final tek = depo.getInt('tek');
     if (tek != null) tekBitis = DateTime.fromMillisecondsSinceEpoch(tek);
@@ -73,7 +77,18 @@ class Masa extends ChangeNotifier {
   /// Uygulama öne gelince beklemeden eşitle; arkadayken sorma.
   void oneGeldi(bool onde) {
     _onde = onde;
-    if (onde) esitle();
+    if (!onde) return;
+    esitle();
+    unawaited(_zamanIzniBak());
+  }
+
+  Future<void> _zamanIzniBak() async {
+    final gecikir = !await cihaz.tamZamanliMi();
+    if (_bitti || gecikir == bildirimGecikir) return;
+    bildirimGecikir = gecikir;
+    _bildirimAni = null; // izin değişti: kurulu bildirimi yeniden kur
+    _bildirimiAyarla();
+    notifyListeners();
   }
 
   /// Sunucunun aylık veri sınırı için: sohbette sık, sessizce çalışırken seyrek sor.

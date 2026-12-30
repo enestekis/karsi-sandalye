@@ -54,6 +54,22 @@ void main() {
     m.dispose();
   });
 
+  test('tam zamanlı bildirim izni verilince kurulu bildirim yeniden kurulur', () async {
+    SharedPreferences.setMockInitialValues({});
+    final cihaz = SahteCihaz()..tamZamanli = false;
+    final s = SahteSunucu();
+    final m = Masa(s, cihaz, await SharedPreferences.getInstance())..basla();
+    s.yanit = {'anahtar': 'x', 'durum': 'bekliyor', 'okul': 'A', 'ders': 'B', 'hedef': '', 'sure': 25, 'tarz': 'sohbet', 'baska': false};
+    await m.otur();
+    m.tekAyarla(DateTime.now().add(const Duration(minutes: 25)));
+    expect((m.bildirimGecikir, cihaz.kurulan), (true, 1));
+    await cihaz.tamZamanliIste();
+    m.oneGeldi(true);
+    await Future<void>.delayed(Duration.zero);
+    expect((m.bildirimGecikir, cihaz.kurulan), (false, 2));
+    m.dispose();
+  });
+
   test('sunucu anahtarı tanımazsa uygulama forma döner, bağlantı koparsa masada kalır', () async {
     SharedPreferences.setMockInitialValues({'anahtar': 'eski'});
     final depo = await SharedPreferences.getInstance();

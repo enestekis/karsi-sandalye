@@ -27,6 +27,8 @@ class Uygulama extends StatelessWidget {
     title: 'Karşı Sandalye',
     debugShowCheckedModeBanner: false,
     theme: tema(),
+    // Koyu zeminde saat ve pil açık renk görünsün
+    builder: (context, ekran) => AnnotatedRegion(value: SystemUiOverlayStyle.light, child: ekran!),
     home: ListenableBuilder(
       listenable: masa,
       builder: (context, _) => masa.kurallarTamam ? AnaEkran(masa) : IlkAcilis(onKabul: masa.kurallariKabulEt),

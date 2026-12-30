@@ -1,8 +1,15 @@
-# Karşı Sandalye: iPhone uygulaması
+# Karşı Sandalye: iPhone ve Android uygulaması
 
 Flutter ile yazıldı (3.44.6). Site ile aynı sunucuya bağlanır, bu yüzden sitedeki ve uygulamadaki öğrenciler aynı havuzda eşleşir. Sunucuda değişiklik gerekmez.
 
-Kod yazıldı ve denendi, ama **henüz bir Mac'te derlenmedi, gerçek iPhone'da açılmadı**. İlk iş bu.
+Aynı kod iki telefonda da çalışır.
+
+| | Durum |
+|---|---|
+| Android | Derlendi; Android sanal telefonda siteyle eşleşme, bildirim ve şikâyet e-postası denendi. Gerçek telefonda açılmadı. |
+| iPhone | **Henüz bir Mac'te derlenmedi, gerçek iPhone'da açılmadı.** İlk iş bu. |
+
+# iPhone
 
 ## 1. Mac'te açma
 
@@ -41,13 +48,57 @@ flutter build ipa --dart-define=DESTEK=destek@ornek.com
 
 Her yeni yüklemede `pubspec.yaml` içindeki `version` artmalı (`1.0.0+1` > `1.0.0+2`).
 
-## Yayından önce eksik olanlar
+# Android
+
+Gerekenler: Android Studio (Android SDK 36) ve Flutter 3.44.6 ya da daha yenisi. Windows, Mac ya da Linux olur.
+
+## 1. Telefonda deneme
+
+```
+flutter pub get
+flutter run --release --dart-define=DESTEK=destek@ornek.com
+```
+
+Yukarıdaki `Yayin Kontrol abc` notu burada da geçerli.
+
+Android 14 ve sonrasında bildirimin tam zamanında gelmesi için kullanıcının ayrı bir izin vermesi gerekir. İzin yoksa masada "Bildirim gecikebilir. Tam zamanında gelsin" düğmesi çıkar ve ilgili ayarı açar. Samsung ve Xiaomi gibi telefonlarda pil tasarrufu açıkken bildirimi ayrıca dene.
+
+## 2. Mağaza imzası
+
+Bir kez yapılır:
+
+```
+keytool -genkey -v -keystore android/magaza.jks -keyalg RSA -keysize 2048 -validity 10000 -alias magaza
+```
+
+Sonra `android/key.properties` dosyasını oluştur:
+
+```
+storeFile=magaza.jks
+storePassword=...
+keyAlias=magaza
+keyPassword=...
+```
+
+Bu iki dosyayı **GitHub'a koyma** (`.gitignore` engelliyor) ve güvenli bir yerde yedekle.
+
+## 3. Mağaza paketi
+
+```
+flutter build appbundle --dart-define=DESTEK=destek@ornek.com
+```
+
+Çıkan dosya: `build/app/outputs/bundle/release/app-release.aab`. `key.properties` yoksa paket deneme anahtarıyla imzalanır ve Play Store kabul etmez.
+
+`flutter_local_notifications` 23 ve sonrası Android SDK 37 ister; o yüzden 22'de bırakıldı.
+
+# Yayından önce eksik olanlar
 
 - Destek e-postası
-- İnternette duran bir gizlilik sayfası (App Store bağlantı ister)
+- İnternette duran bir gizlilik sayfası (iki mağaza da bağlantı ister)
 - Gerçek uygulamadan alınmış mağaza görüntüleri (şimdiki görseller siteden)
 
-## Dosyalar
+# Dosyalar
 
 | Dosya | İşi |
 |---|---|
@@ -59,7 +110,7 @@ Her yeni yüklemede `pubspec.yaml` içindeki `version` artmalı (`1.0.0+1` > `1.
 | `lib/metinler.dart` | Kurallar, gizlilik metni, hazır yazılar |
 | `lib/cihaz.dart` | Bildirim, ekranı açık tutma, titreşim |
 
-## Testler
+# Testler
 
 ```
 flutter test test/birim_test.dart

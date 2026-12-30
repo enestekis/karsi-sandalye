@@ -13,7 +13,7 @@ abstract final class Renk {
   static const balon = Color(0xffdfe3fb);
 }
 
-/// Atkinson'da “İ” harfi yok; telefonda hazır bulunan Arial tamamlar.
+/// Atkinson'da “İ” harfi yok; iPhone'da Arial, Android'de Roboto tamamlar.
 const _yedek = ['Arial', 'Apple Color Emoji'];
 
 const baslikYazisi = TextStyle(fontFamily: 'Zilla', fontFamilyFallback: _yedek, fontWeight: FontWeight.w700, height: 1.15);

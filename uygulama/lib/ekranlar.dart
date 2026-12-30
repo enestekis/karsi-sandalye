@@ -44,7 +44,9 @@ class _AnaEkranState extends State<AnaEkran> with WidgetsBindingObserver {
   }
 
   @override
-  void didChangeAppLifecycleState(AppLifecycleState s) => masa.oneGeldi(s == AppLifecycleState.resumed);
+  void didChangeAppLifecycleState(AppLifecycleState s) =>
+      // Bildirim çekmecesi ya da izin penceresi açıkken (inactive) uygulama hâlâ görünür: sormayı kesme
+      masa.oneGeldi(s == AppLifecycleState.resumed || s == AppLifecycleState.inactive);
 
   /// Ekran değişince başa dön; mola bitince açık kalmış buluşma penceresini kapat.
   void _degisti() {
@@ -118,6 +120,8 @@ class _AnaEkranState extends State<AnaEkran> with WidgetsBindingObserver {
                           : Son(masa),
                     ),
                     const SizedBox(height: 8),
+                    if (masa.bildirimGecikir && (masa.canli || masa.bekliyor))
+                      TextButton(onPressed: masa.cihaz.tamZamanliIste, child: const Text('Bildirim gecikebilir. Tam zamanında gelsin')),
                     if (masa.canli) ...[
                       TextButton(onPressed: () => masa.eylem('ayril'), child: const Text('Masadan kalk')),
                       TextButton(onPressed: () => rahatsizOldum(context, masa), child: const Text('Rahatsız oldum, ayrıl ve engelle')),

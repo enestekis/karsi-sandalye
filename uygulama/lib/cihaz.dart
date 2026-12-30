@@ -11,6 +11,10 @@ abstract class Cihaz {
   /// Süre bitince telefon kilitliyken de haber verir. Yalnızca bu telefonda kurulur, sunucuya gitmez.
   Future<void> bildirimKur(DateTime an, String baslik, String metin);
   Future<void> bildirimSil();
+
+  /// Android 14 ve sonrası izin verilmezse bildirimi dakikalarca geciktirebilir. iPhone'da hep doğru.
+  Future<bool> tamZamanliMi();
+  Future<void> tamZamanliIste();
   Future<void> ekraniAcikTut(bool acik);
   void titret();
 }
@@ -18,6 +22,9 @@ abstract class Cihaz {
 class GercekCihaz implements Cihaz {
   final _bildirim = FlutterLocalNotificationsPlugin();
   static const _no = 1;
+
+  AndroidFlutterLocalNotificationsPlugin? get _android =>
+      _bildirim.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
 
   /// Bildirim ya da ekran kilidi çalışmazsa masa yine de çalışmalı.
   Future<void> _dene(Future<void> Function() is_) async {
@@ -30,7 +37,7 @@ class GercekCihaz implements Cihaz {
   Future<void> hazirla() => _dene(() async {
     await _bildirim.initialize(
       settings: const InitializationSettings(
-        android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+        android: AndroidInitializationSettings('ic_bildirim'),
         // İzin açılışta değil, ilk kez masaya oturunca istenir
         iOS: DarwinInitializationSettings(
           requestAlertPermission: false,
@@ -46,14 +53,25 @@ class GercekCihaz implements Cihaz {
     await _bildirim
         .resolvePlatformSpecificImplementation<IOSFlutterLocalNotificationsPlugin>()
         ?.requestPermissions(alert: true, sound: true);
-    await _bildirim
-        .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
-        ?.requestNotificationsPermission();
+    await _android?.requestNotificationsPermission();
   });
+
+  @override
+  Future<bool> tamZamanliMi() async {
+    try {
+      return await _android?.canScheduleExactNotifications() ?? true;
+    } catch (_) {
+      return true;
+    }
+  }
+
+  @override
+  Future<void> tamZamanliIste() => _dene(() async => _android?.requestExactAlarmsPermission());
 
   @override
   Future<void> bildirimKur(DateTime an, String baslik, String metin) => _dene(() async {
     await _bildirim.cancel(id: _no);
+    final tam = await tamZamanliMi();
     if (!an.isAfter(DateTime.now())) return;
     await _bildirim.zonedSchedule(
       id: _no,
@@ -64,7 +82,7 @@ class GercekCihaz implements Cihaz {
         android: AndroidNotificationDetails('sure', 'Süre bildirimleri', importance: Importance.high),
         iOS: DarwinNotificationDetails(),
       ),
-      androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+      androidScheduleMode: tam ? AndroidScheduleMode.exactAllowWhileIdle : AndroidScheduleMode.inexactAllowWhileIdle,
     );
   });
 

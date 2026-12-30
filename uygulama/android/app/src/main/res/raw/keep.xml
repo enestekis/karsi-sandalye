@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Bildirim simgesi koddan adıyla çağrılır; küçültme sırasında silinmesin -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:keep="@drawable/ic_bildirim" />
