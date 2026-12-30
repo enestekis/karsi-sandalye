@@ -4,7 +4,7 @@
            python sunucu.py --ag     (aynı Wi-Fi'daki telefonlar da girebilir)
            python sunucu.py --hiz 60 (deneme: 25 dakika 25 saniyede geçer)
 
-Kullanıcıların yazdığı hiçbir şey diske ya da kayda yazılmaz; kayda yalnızca kurulan masa sayısı düşer. Bellektekiler de işi bitince en geç 10 dakikada silinir:
+Kullanıcıların yazdığı hiçbir şey diske ya da kayda yazılmaz; kayda yalnızca kurulan masa sayısı ve günlük adım sayıları düşer. Bellektekiler de işi bitince en geç 10 dakikada silinir:
 mesajlar yazıldıktan, masa kapandıktan, bekleyen kişi görünmez olduktan 10 dakika sonra.
 """
 import argparse
@@ -34,6 +34,7 @@ BEKLEYEN_ZAMAN_ASIMI = 90   # arka plandaki sekmeler dakikada bir sorabiliyor
 OKUL_ONCELIGI = 15          # saniye; başka okula geçmeden önce kendi okulundan birini bekle
 SILME_SURESI = 600          # işi biten her veri en geç bu kadar sonra silinir
 SUPURME_ARASI = 15
+ADIM_ARASI = 300            # saniye; adım sayıları kayda en sık bu kadar arayla yazılır
 EN_COK_BAGLANTI = 200
 EN_UZUN_ISTEK = 30          # saniye; damla damla gönderilen istek kesilir
 ENGEL_SURESI = 900          # engellenen kişi yeni sekmeyle dönmesin diye
@@ -208,6 +209,7 @@ def eslestir(k):
     calismaya_gec(m)
     for x in (a, k):
         x.update(durum="masada", masa=m)
+        kisi_adimi(x, "eslesen")
     masayi_say(k["okul_key"])
 
 
@@ -227,6 +229,37 @@ def masayi_say(okul_key):
         masa_sayaci.update(gun=gun, sayi=0)
     masa_sayaci["sayi"] += 1
     print(f"YENI-MASA {gun} | sunucu acildigindan beri bugun {masa_sayaci['sayi']}. masa", flush=True)
+
+
+# İnsanların nerede vazgeçtiğini gösteren günlük sayılar: siteyi açan, formu doldurmaya başlayan,
+# masaya oturan, 1 dakika bekleyen, eşleşen. Kimin olduğu tutulmaz, yalnızca toplam artar.
+ADIMLAR = ("acan", "baslayan", "oturan", "bekleyen", "eslesen")
+SAYFA_ADIMLARI = ADIMLAR[:2]           # bunları sayfa bildirir, kalanını sunucu kendisi bilir
+adimlar = {"gun": None, "yazildi": 0.0, "degisti": False, **dict.fromkeys(ADIMLAR, 0)}
+
+
+def adimlari_yaz(zorla=False):
+    """Tek tek değil, toplu yazar: kayıttan bir kişinin ne zaman ne yaptığı çıkarılamasın."""
+    if adimlar["degisti"] and (zorla or time.time() - adimlar["yazildi"] >= ADIM_ARASI):
+        adimlar.update(yazildi=time.time(), degisti=False)
+        print(f"ADIMLAR {adimlar['gun']} | sunucu acildigindan beri bugun: "
+              + ", ".join(f"{a} {adimlar[a]}" for a in ADIMLAR), flush=True)
+
+
+def adim_say(ad):
+    gun = time.strftime("%Y-%m-%d", time.gmtime(time.time() + 3 * 3600))      # Türkiye saati
+    if adimlar["gun"] != gun:
+        adimlari_yaz(zorla=True)       # biten günün son sayıları kaybolmasın
+        adimlar.update(dict.fromkeys(ADIMLAR, 0), gun=gun)
+    adimlar[ad] += 1
+    adimlar["degisti"] = True
+
+
+def kisi_adimi(k, ad):
+    """Aynı kişi yeniden otursa da her adımda bir kez sayılır; yayın denemeleri sayılmaz."""
+    if ad not in k["adimlar"] and not deneme_mi(k["okul_key"]):
+        k["adimlar"].add(ad)
+        adim_say(ad)
 
 
 def rumuz_uret(haric=None):
@@ -272,6 +305,7 @@ def surekli_supur():
         time.sleep(SUPURME_ARASI)
         with kilit:
             supur()
+            adimlari_yaz()
         for istek, an in list(acik_baglantilar.items()):
             if time.time() - an > EN_UZUN_ISTEK:
                 try:
@@ -335,13 +369,14 @@ def otur(veri, k, iz=b""):
     if k is None:
         if len(kisiler) >= EN_COK_KISI:
             raise Hata("Site şu an çok kalabalık. Birkaç dakika sonra yeniden dene.")
-        k = {"anahtar": secrets.token_urlsafe(24), "id": secrets.token_hex(8), "engelli": set(),
+        k = {"anahtar": secrets.token_urlsafe(24), "id": secrets.token_hex(8), "engelli": set(), "adimlar": set(),
              "engelli_iz": {}, "iz": iz, "dogus": time.time(), "masa": None, "durum": "disarida"}
         kisiler[k["anahtar"]] = k
     kalk(k)
     k.update(okul=okul, okul_key=sade(okul), ders=ders, ders_key=sade(ders),
              hedef=hedef, dakika=veri["dakika"], tarz=veri["tarz"], baska=veri.get("baska") is True,
              rumuz=rumuz_uret(), durum="bekliyor", bekleme=time.time(), gorulme=time.time())
+    kisi_adimi(k, "oturan")
     eslestir(k)
     return dict(gorunum(k), anahtar=k["anahtar"])
 
@@ -440,6 +475,8 @@ def gorunum(k):
          "sure": k.get("dakika"), "tarz": k.get("tarz"), "baska": k.get("baska", False)}
     if k["durum"] == "bekliyor":
         g["bekledi"] = int(time.time() - k["bekleme"])
+        if g["bekledi"] >= 60:
+            kisi_adimi(k, "bekleyen")
         g["okulda"] = sum(1 for x in kisiler.values() if x is not k and x["durum"] == "masada"
                           and x["okul_key"] == k["okul_key"] and x["masa"]["evre"] in ("calisma", "mola"))
     if m:
@@ -645,6 +682,11 @@ class Isleyici(BaseHTTPRequestHandler):
         ip = self.ziyaretci()
         if not izin(kovalar, ("genel", ip), 200, 400):
             return cok_hizli
+        if self.path == "/api/adim":
+            ad = secim(veri, "ad", SAYFA_ADIMLARI)
+            if ad and izin(kovalar, ("adim", ip), .5, 60):
+                adim_say(ad)
+            return 200, {}
         anahtar = veri.get("anahtar")
         k = kisiler.get(anahtar) if isinstance(anahtar, str) else None
         if self.path != "/api/otur" and self.path not in EYLEMLER:

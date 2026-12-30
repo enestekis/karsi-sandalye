@@ -360,7 +360,7 @@ footer ul { padding-left: 1.2rem; display: grid; gap: .4rem; }
     <li>Mesajlar gönderildikten en geç 10 dakika sonra silinir. Masa kapanırsa hemen silinir.</li>
     <li>Okulun, dersin, hedefin ve rumuzun masadan kalkınca hemen silinir. Masa kendiliğinden kapanırsa onlar da ipuçları da 10 dakika içinde silinir.</li>
     <li>Telefonunda ya da bilgisayarında yalnızca masana dönmeni sağlayan rastgele bir anahtar ile tanıtımı ve ana ekrana ekleme önerisini gördüğün bilgisi, beklerken sayaç başlattıysan onun bitiş saati tutulur. Reklam ve izleme çerezi yoktur.</li>
-    <li>Her gün kaç masa kurulduğunu sayıyoruz. Bu sayımda okul, kişi ya da yazdığın bir şey yer almaz.</li>
+    <li>Her gün kaç kişinin siteyi açtığını, formu doldurmaya başladığını, masaya oturduğunu, 1 dakika beklediğini ve eşleştiğini, kaç masa kurulduğunu sayıyoruz. Yalnızca toplam sayılar tutulur; okul, kişi ya da yazdığın bir şey yer almaz.</li>
     <li>Site, Render şirketinin Almanya'daki sunucusunda çalışır. Render, IP adresin gibi bağlantı bilgilerini kendi kurallarına göre işleyebilir.</li>
   </ul></details></footer>
 <dialog id="pencere" class="kagit" aria-labelledby="pencere-baslik">
@@ -837,6 +837,13 @@ $("ekle-ac").onclick = $("kart-ekle").onclick = async () => {
   await k.prompt();
 };
 $("ekle-kapat").onclick = () => $("ekle").close();
+
+// Nerede vazgeçildiğini görmek için yalnızca toplam sayı artar; kimlik ya da form bilgisi gönderilmez
+const adim = ad => fetch("/api/adim", { method: "POST", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ad }) }).catch(() => {});
+if (!anahtar && performance.getEntriesByType("navigation")[0]?.type !== "reload") {
+  adim("acan");
+  $("form").addEventListener("input", () => adim("baslayan"), { once: true });
+}
 
 ciz({ durum: "disarida" });
 if (!anahtar && !localStorage.getItem("rehber")) rehberAc();
