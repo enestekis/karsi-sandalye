@@ -2,7 +2,7 @@
 
 Kütüphanede yalnız çalışan öğrencileri, aynı anda çalışan biriyle anonim olarak aynı masaya oturtan küçük bir site.
 
-**Site:** https://karsi-sandalye.onrender.com (boş kaldığında uyur, ilk açılış bir dakika sürebilir)
+**Site:** https://karsi-sandalye.onrender.com
 
 ## Nasıl çalışır?
 

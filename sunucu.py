@@ -27,6 +27,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 SAYFA = Path(__file__).with_name("index.html")
+GIZLILIK = Path(__file__).with_name("gizlilik.html")
 OKUL_DOSYASI = Path(__file__).with_name("universiteler.json")
 SURELER = (25, 50, 90)
 MOLA_DK = 10
@@ -534,6 +535,12 @@ def oku(dosya, _degisme):
         csp = (f"default-src 'none'; script-src {ozet['script']}; style-src 'self' {ozet['style']}; font-src 'self'; "
                "img-src 'self' data:; manifest-src 'self'; require-trusted-types-for 'script'; trusted-types 'none'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'")
         onbellek = "no-store"
+    elif dosya == GIZLILIK:
+        ham = ham.replace(b"\r\n", b"\n")
+        stil = base64.b64encode(hashlib.sha256(ham.split(b"<style>", 1)[1].split(b"</style>", 1)[0]).digest()).decode()
+        csp = (f"default-src 'none'; style-src 'self' 'sha256-{stil}'; font-src 'self'; img-src 'self'; "
+               "form-action 'none'; base-uri 'none'; frame-ancestors 'none'")
+        onbellek = "public, max-age=3600"
     elif dosya == OKUL_DOSYASI:
         onbellek = "public, max-age=86400"
     tur = {".html": "text/html; charset=utf-8", ".json": "application/json; charset=utf-8",
@@ -637,7 +644,7 @@ class Isleyici(BaseHTTPRequestHandler):
     def do_GET(self):
         self.close_connection = True
         yol = self.path.split("?")[0]
-        dosya = {"/": SAYFA, "/universiteler.json": OKUL_DOSYASI}.get(yol) or EK_DOSYALAR.get(yol)
+        dosya = {"/": SAYFA, "/gizlilik": GIZLILIK, "/universiteler.json": OKUL_DOSYASI}.get(yol) or EK_DOSYALAR.get(yol)
         ham, sikisik, tur, csp, onbellek = oku(dosya, dosya.stat().st_mtime) if dosya else (b"", b"", "", "", "")
         # Aynı kütüphaneden gelen onlarca kişiye yeter, sürekli indirene yetmez
         with kilit:
