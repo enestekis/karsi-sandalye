@@ -33,7 +33,7 @@ Kural 4.8, yalnızca Google, Facebook gibi **başka bir şirketin girişini** ku
 - [ ] Gizlilik soruları aşağıdaki tabloyla aynı olsun.
 - [ ] Yalnızca Türkiye'de yayınla. Avrupa Birliği ülkeleri seçilirse satıcı (DSA) beyanı istenir; satıcı sayılan kişinin adresi, telefonu ve e-postası mağazada görünür.
 - [ ] İnceleme notunu [`magaza-metinleri.md`](magaza-metinleri.md) içinden ekle. İnceleme süresince site açık olmalı.
-- [ ] Şikâyetlere her gün bakacak kişi belli olsun. Kural 1.2 zamanında yanıt istiyor; şikâyetler şu an yalnızca Render kaydına düşüyor.
+- [ ] Şikâyetlere her gün bakacak kişi belli olsun. Kural 1.2 zamanında yanıt istiyor. Şikâyet gelince site sahibinin telefonuna bildirim gider, ayrıntı Render kaydındadır.
 - [ ] Bireysel geliştirici hesabında mağazada hesap sahibinin yasal adı görünür. Bunu baştan bil.
 
 ### Gizlilik soruları (App Privacy)

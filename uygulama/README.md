@@ -66,7 +66,7 @@ Telefonda özellikle bakılacaklar (bilgisayarda denenemedi):
 flutter build ipa
 ```
 
-Şikâyetler siteyle aynı yere düşer: sunucu kaydında `SIKAYET` satırı. **Kimseye kendiliğinden haber gitmez**; mağaza yayınından sonra Render kayıtlarına her gün bakacak biri belli olmalı. Apple rastgele eşleşmeli sohbetlerde şikâyetlere zamanında yanıt ister (Guideline 1.2).
+Şikâyetler siteyle aynı yere düşer: sunucu kaydında `SIKAYET` satırı. Site sahibinin telefonuna yalnızca şikâyet sayısını söyleyen bir bildirim gider (ntfy, Render'daki `BILDIRIM_ADRESI`); ayrıntı Render kaydındadır. Adres şifre gibidir, depoya yazma. Şikâyetlere kimin bakacağı yine de belli olmalı. Apple rastgele eşleşmeli sohbetlerde şikâyetlere zamanında yanıt ister (Guideline 1.2).
 
 Her yeni yüklemede `pubspec.yaml` içindeki `version` artmalı (`1.0.0+1` > `1.0.0+2`).
 
