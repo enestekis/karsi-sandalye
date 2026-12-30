@@ -199,9 +199,22 @@ dialog::backdrop { background: #14173ad9; }
 footer { padding: 0 1rem 1.5rem; width: min(680px, 100%); margin: 0 auto; color: #d5d8f7; font-size: .95rem; }
 summary { cursor: pointer; text-align: center; padding: .5rem; }
 footer p, footer ul { margin-top: .6rem; }
+footer a { color: inherit; }
 footer ul { padding-left: 1.2rem; display: grid; gap: .4rem; }
 .cikis { display: flex; gap: 1.5rem; justify-content: center; padding-top: .8rem; flex-wrap: wrap; }
 #baglanti-yok { position: fixed; inset: auto 1rem 1rem; margin: auto; width: fit-content; background: var(--kagit); color: var(--uyari); padding: .7rem 1rem; border-radius: 8px; font-weight: 700; }
+
+/* Şikâyet */
+#sikayet { padding: 1.35rem 1.25rem 1.1rem; }
+#sikayet h2 { font-size: 1.6rem; outline: none; }
+#sikayet p { margin-top: .5rem; }
+#sikayet fieldset { margin-top: 1rem; }
+#sikayet .neden { display: flex; gap: .6rem; align-items: center; min-height: 44px; cursor: pointer; }
+#sikayet .neden input { width: 1.2rem; height: 1.2rem; accent-color: var(--abajur); flex: none; }
+#sikayet .alan { display: block; margin-top: .6rem; }
+#sikayet .not { color: var(--soluk); font-size: .95rem; }
+#sikayet .dugme { width: 100%; min-height: 46px; margin-top: .75rem; }
+#sikayet .baglanti { display: block; margin: .4rem auto 0; min-height: 44px; }
 
 /* Telefonuna ekle */
 .tanitim-alt { margin-top: 1rem; display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1.25rem; }
@@ -340,7 +353,7 @@ footer ul { padding-left: 1.2rem; display: grid; gap: .4rem; }
       <p id="son-bulusma" hidden></p>
       <button class="dugme" id="yeniden">Yeni birini bekle</button>
       <button class="baglanti" data-ayril>Başa dön</button>
-      <button class="baglanti" data-bildir>Rahatsız oldum, bir daha eşleştirme</button>
+      <button class="baglanti" type="button" data-bildir>Şikâyet et ya da engelle</button>
       <div id="kart" class="kagit" role="group" aria-labelledby="kart-baslik" hidden>
         <img src="/simge/180.png" alt="" loading="lazy"><strong id="kart-baslik">Yarın da masan hazır olsun</strong>
         <p>Karşı Sandalye'yi ana ekranına ekle, tek dokunuşla otur.</p>
@@ -351,18 +364,20 @@ footer ul { padding-left: 1.2rem; display: grid; gap: .4rem; }
   <div class="sandalye alt" id="benim"></div>
   <div class="cikis" id="cikis" hidden>
     <button class="baglanti" data-ayril>Masadan kalk</button>
-    <button class="baglanti" data-bildir>Rahatsız oldum, ayrıl ve engelle</button>
+    <button class="baglanti" type="button" data-bildir>Şikâyet et ya da engelle</button>
   </div>
 </div></main>
 <footer><details><summary>Bilgilerime ne oluyor?</summary>
   <p>Ad, e-posta ya da konum istemiyoruz. Yazdıkların yalnızca sunucunun geçici belleğinde durur; bir veritabanına ya da dosyaya kaydedilmez.</p>
   <ul>
-    <li>Mesajlar gönderildikten en geç 10 dakika sonra silinir. Masa kapanırsa hemen silinir.</li>
-    <li>Okulun, dersin, hedefin ve rumuzun masadan kalkınca hemen silinir. Masa kendiliğinden kapanırsa onlar da ipuçları da 10 dakika içinde silinir.</li>
-    <li>Telefonunda ya da bilgisayarında yalnızca masana dönmeni sağlayan rastgele bir anahtar ile tanıtımı ve ana ekrana ekleme önerisini gördüğün bilgisi, beklerken sayaç başlattıysan onun bitiş saati tutulur. Reklam ve izleme çerezi yoktur.</li>
+    <li>Mesajlar gönderildikten en geç 10 dakika sonra silinir. Masa kapanınca ekrandan hemen kalkar.</li>
+    <li>Okulun, dersin, hedefin, rumuzun ve ipucun masa kapandıktan en geç 10 dakika sonra silinir.</li>
+    <li>Biri seni şikâyet ederse o masada yazdıkların incelenmek üzere sunucu kaydına geçer. Başka hiçbir durumda yazdıkların kaydedilmez.</li>
+    <li>Telefonunda ya da bilgisayarında yalnızca masana dönmeni sağlayan rastgele bir anahtar, engellemenin kalıcı olmasını sağlayan rastgele bir cihaz kodu, engellediklerinin kodları ile tanıtımı ve ana ekrana ekleme önerisini gördüğün bilgisi, beklerken sayaç başlattıysan onun bitiş saati tutulur. Reklam ve izleme çerezi yoktur.</li>
     <li>Her gün kaç kişinin siteyi açtığını, formu doldurmaya başladığını, masaya oturduğunu, 1 dakika beklediğini ve eşleştiğini, kaç masa kurulduğunu sayıyoruz. Yalnızca toplam sayılar tutulur; okul, kişi ya da yazdığın bir şey yer almaz.</li>
     <li>Site, Render şirketinin Almanya'daki sunucusunda çalışır. Render, IP adresin gibi bağlantı bilgilerini kendi kurallarına göre işleyebilir.</li>
-  </ul></details></footer>
+  </ul>
+  <p><a href="/gizlilik">Gizlilik politikasının tamamı ve iletişim</a></p></details></footer>
 <dialog id="pencere" class="kagit" aria-labelledby="pencere-baslik">
   <h2 id="pencere-baslik" tabindex="-1" autofocus></h2>
   <p id="pencere-bilgi"></p>
@@ -376,6 +391,24 @@ footer ul { padding-left: 1.2rem; display: grid; gap: .4rem; }
   <button class="baglanti" type="button" id="pencere-kapat">Kapat</button>
 </dialog>
 <button type="button" id="bildirim" class="kagit" hidden><strong id="bildirim-baslik"></strong><span id="bildirim-ipucu"></span><small id="bildirim-not"></small></button>
+<dialog id="sikayet" class="kagit" aria-labelledby="sikayet-baslik">
+  <form id="sikayet-form">
+    <h2 id="sikayet-baslik" tabindex="-1" autofocus>Ne oldu?</h2>
+    <p>İkisinde de masadan kalkarsın ve bu kişiyle bir daha eşleşmezsin.</p>
+    <fieldset><legend>Şikâyet nedeni</legend>
+      <label class="neden"><input type="radio" name="neden" value="hakaret" required><span>Hakaret ya da taciz</span></label>
+      <label class="neden"><input type="radio" name="neden" value="cinsel"><span>Cinsel içerik</span></label>
+      <label class="neden"><input type="radio" name="neden" value="tehdit"><span>Tehdit ya da tehlike</span></label>
+      <label class="neden"><input type="radio" name="neden" value="yas"><span>18 yaşından küçük görünüyor</span></label>
+      <label class="neden"><input type="radio" name="neden" value="diger"><span>Başka bir şey</span></label></fieldset>
+    <label class="alan"><span>Eklemek istediğin</span><input name="aciklama" maxlength="200" autocomplete="off" placeholder="Boş bırakabilirsin"></label>
+    <p class="not">Karşındakinin bu masada son 10 dakikada yazdıkları şikâyete eklenir. Senin mesajların eklenmez.</p>
+    <p class="hata" id="sikayet-hata" role="alert" hidden></p>
+    <button class="dugme">Şikâyet et ve engelle</button>
+    <button class="dugme sade" type="button" id="yalniz-engelle">Yalnızca engelle</button>
+    <button class="baglanti" type="button" id="sikayet-kapat">Vazgeç</button>
+  </form>
+</dialog>
 <dialog id="rehber" class="kagit" aria-labelledby="rehber-baslik">
   <div class="mini" id="mini" data-adim="0" aria-hidden="true"><i></i><div><span class="saat">25:00</span><span class="balon sol">Nasıl gidiyor?</span><span class="balon sag">Az kaldı!</span></div><i></i></div>
   <div class="rehber-metin" aria-live="polite"><h2 id="rehber-baslik"></h2><p id="rehber-yazi"></p></div>
@@ -481,6 +514,14 @@ for (const [ad, [etiket]] of Object.entries(SINYAL)) {
 // Bilgisayarda her sekme ayrı kişi olarak kalır.
 const telefon = matchMedia("(pointer: coarse)").matches;
 const depo = telefon ? localStorage : sessionStorage;
+// Engelin kalıcı olması için: bu tarayıcının rastgele kodu ve engellediklerinin kodları. Kim olduğunu söylemez.
+let cihaz = localStorage.getItem("cihaz");
+if (!/^[0-9a-f]{32}$/.test(cihaz || "")) {
+  cihaz = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, "0")).join("");
+  localStorage.setItem("cihaz", cihaz);
+}
+const engeller = () => (localStorage.getItem("engeller") || "").split(",").filter(Boolean);
+const engelEkle = kod => localStorage.setItem("engeller", [...engeller().filter(e => e !== kod), kod].slice(-100).join(","));
 let anahtar = depo.getItem("anahtar"), durum = null, bitis = 0, sira = 0, cizilen = 0, yolda = 0, mesajIzi = "", ekranKilidi = null;
 
 async function iste(yol, veri = {}) {
@@ -500,6 +541,7 @@ async function iste(yol, veri = {}) {
     if (masadaydi) { $("form-hata").textContent = g.hata; $("form-hata").hidden = false; }
   }
   if (!r.ok) throw new Error(g.hata);
+  if (g.engel) engelEkle(g.engel);
   if (g.anahtar) depo.setItem("anahtar", anahtar = g.anahtar);
   if (no > cizilen) { cizilen = no; ciz(g); }   // geciken eski yanıtlar ekranı geri almasın
 }
@@ -559,6 +601,7 @@ function ciz(g) {
     yaz("bekleme-bilgi", (g.okulda ? `${g.okul}: şu an ${g.okulda} kişi eşleşmiş çalışıyor.` : `${g.okul}: şu an başka çalışan yok. İlk oturan sensin.`)
       + (g.baska ? " Kimse gelmezse başka okullara da bakıyoruz." : ""));
   if (!canli) { onceki = null; $("pencere").close(); bildirimKapat(); }
+  if (!masada) $("sikayet").close();
   if (canli) oturumCiz(g);
   else if (masada) {
     yaz("son-baslik", g.evre === "ayrildi" ? "Karşındaki masadan kalktı" : "Mola bitti, masa boşaldı");
@@ -766,7 +809,7 @@ async function otur() {
   const f = new FormData($("form"));
   $("form-hata").hidden = true;
   try {
-    await iste("otur", { okul: f.get("okul"), ders: f.get("ders"), hedef: f.get("hedef"), dakika: +f.get("dakika"), tarz: f.get("tarz"), baska: f.has("baska"), onay: f.has("onay") });
+    await iste("otur", { okul: f.get("okul"), ders: f.get("ders"), hedef: f.get("hedef"), dakika: +f.get("dakika"), tarz: f.get("tarz"), baska: f.has("baska"), onay: f.has("onay"), cihaz, engeller: engeller() });
     scrollTo(0, 0);
   } catch (h) {
     ciz({ durum: "disarida" });
@@ -784,7 +827,26 @@ $("yaz").onsubmit = e => {
 $("yaz").querySelector("input").oninput = () => { $("sohbet-hata").hidden = true; };
 document.querySelectorAll("[data-oy]").forEach(b => b.onclick = () => eylem("oy", { ad: b.dataset.oy }));
 document.querySelectorAll("[data-ayril]").forEach(b => b.onclick = () => eylem("ayril"));
-document.querySelectorAll("[data-bildir]").forEach(b => b.onclick = () => eylem("ayril", { bildir: true }).then(() => { calisti = false; kartCiz(); }));
+document.querySelectorAll("[data-bildir]").forEach(b => b.onclick = () => {
+  $("sikayet-form").reset(); $("sikayet-hata").hidden = true; $("pencere").close(); $("sikayet").showModal();
+});
+async function engelle(ek) {
+  try {
+    await iste("ayril", { bildir: true, ...ek });
+    $("sikayet").close(); calisti = false; kartCiz();
+    if (ek) tesekkur();
+  } catch (h) { $("sikayet-hata").textContent = h.message; $("sikayet-hata").hidden = false; }
+}
+function tesekkur() {
+  yaz("bildirim-baslik", "Şikâyetin alındı"); yaz("bildirim-ipucu", "Bu kişiyle bir daha eşleşmeyeceksin.");
+  yaz("bildirim-not", "Tehlikede olduğunu düşünüyorsan 112'yi ara.");
+  $("bildirim").hidden = false; $("bildirim").focus({ focusVisible: false });
+  clearTimeout(bildirimSuresi); bildirimSuresi = setTimeout(bildirimKapat, 8000);
+}
+$("sikayet-form").onsubmit = e => { e.preventDefault(); const f = new FormData(e.target); engelle({ neden: f.get("neden"), aciklama: f.get("aciklama") }); };
+$("yalniz-engelle").onclick = () => engelle();
+$("sikayet-kapat").onclick = () => $("sikayet").close();
+$("sikayet").onclick = e => { if (e.target === $("sikayet")) $("sikayet").close(); };
 
 localStorage.removeItem("form"); sessionStorage.removeItem("form");   // eski sürümden kalan
 if (telefon) yaz("bekleme-not", "Eşleşene kadar bu sayfada kal. Eşleştikten sonra telefonunu kilitleyebilirsin, sayaç işlemeye devam eder.");
@@ -793,7 +855,7 @@ if (telefon) yaz("bekleme-not", "Eşleşene kadar bu sayfada kal. Eşleştikten 
 const REHBER = [
   ["Masana otur", "Okulunu ve dersini yaz. Aynı anda çalışan biri karşına oturur. Adın görünmez, ikinize de rastgele birer rumuz verilir."],
   ["Birlikte sessizce çalışın", "Süre ikiniz için aynı işler. Çalışırken mesaj yok, yalnızca “Odaktayım” ya da “Az kaldı” gibi küçük işaretler var."],
-  ["Molada konuşun", "Sohbet yalnızca molada, o da ikiniz istediyseniz açılır. Rahatsız olursan tek dokunuşla masadan kalkıp o kişiyi engelleyebilirsin."]];
+  ["Molada konuşun", "Sohbet yalnızca molada, o da ikiniz istediyseniz açılır. Rahatsız olursan masadan kalkıp o kişiyi engelleyebilir ve şikâyet edebilirsin."]];
 let rehberAdim = 0;
 function rehberCiz(adim) {
   rehberAdim = adim;

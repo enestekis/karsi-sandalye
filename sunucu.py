@@ -4,13 +4,20 @@
            python sunucu.py --ag     (aynı Wi-Fi'daki telefonlar da girebilir)
            python sunucu.py --hiz 60 (deneme: 25 dakika 25 saniyede geçer)
 
-Kullanıcıların yazdığı hiçbir şey diske ya da kayda yazılmaz; kayda yalnızca kurulan masa sayısı ve günlük adım sayıları düşer. Bellektekiler de işi bitince en geç 10 dakikada silinir:
-mesajlar yazıldıktan, masa kapandıktan, bekleyen kişi görünmez olduktan 10 dakika sonra.
+Kullanıcıların yazdığı hiçbir şey diske yazılmaz. Sunucu kaydına kurulan masa sayısı ve günlük adım sayıları düşer;
+tek istisna şikâyettir: biri şikâyet ederse karşısındakinin o masada yazdıkları incelenmek üzere kayda geçer (sikayet_yaz).
+Bellektekiler işi bitince en geç 10 dakikada silinir: mesajlar yazıldıktan, masa kapandıktan, bekleyen kişi görünmez olduktan 10 dakika sonra.
+
+Ortam değişkenleri (hepsi isteğe bağlı):
+  ILETISIM_EPOSTA    gizlilik sayfasında gösterilen iletişim adresi
+  VERI_SORUMLUSU     gizlilik sayfasında gösterilen ad
+  YASAKLI_KODLAR     şikâyet kaydındaki "kod" değerleri, virgülle; bu cihazlar masaya oturamaz
 """
 import argparse
 import base64
 import gzip
 import hashlib
+import html
 import ipaddress
 import json
 import os
@@ -26,8 +33,11 @@ from functools import lru_cache
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+from suzgec import kotu_soz_var
+
 SAYFA = Path(__file__).with_name("index.html")
 OKUL_DOSYASI = Path(__file__).with_name("universiteler.json")
+GIZLILIK = Path(__file__).with_name("gizlilik.html")
 SURELER = (25, 50, 90)
 MOLA_DK = 10
 BEKLEYEN_ZAMAN_ASIMI = 90   # arka plandaki sekmeler dakikada bir sorabiliyor
@@ -42,6 +52,9 @@ EN_COK_KISI = 5000
 MESAJ_ARASI = 0.7           # saniye
 SINYALLER = {"devam", "zor", "az", "bitti"}
 OYLAR = {"mola", "tur", "tanis"}
+SIKAYET_NEDENLERI = ("hakaret", "cinsel", "tehdit", "yas", "diger")
+EN_COK_ENGEL = 100          # bir cihazın gönderebildiği kalıcı engel sayısı; istek 4 KB'ı aşmasın
+YASAKLI = {k.strip() for k in os.environ.get("YASAKLI_KODLAR", "").split(",") if k.strip()}
 CIKARTMALAR = {"selam", "kahve", "kitap", "beyin", "dayan", "uyku", "helal", "basardik"}
 
 SIFATLAR = ["Uykusuz", "Sakin", "Dalgın", "İnatçı", "Meraklı", "Kahveli", "Sessiz",
@@ -141,6 +154,23 @@ def iletisimsiz(metin, siki=False):
     return metin
 
 
+def uygun(metin, siki=False):
+    """Karşı tarafın göreceği her serbest yazı buradan geçer."""
+    if kotu_soz_var(metin):
+        raise Hata("Küfür, tehdit ya da cinsel içerik yazılamıyor. Bunu çıkarıp yeniden dene.")
+    return iletisimsiz(metin, siki)
+
+
+def cihaz_kodu(cihaz):
+    """Cihazdaki rastgele anahtarın geri döndürülemeyen özeti; kalıcı engel ve şikâyet bununla çalışır.
+
+    Sunucu özeti kişinin kaydıyla birlikte siler. Engel listesi engelleyenin cihazında durur.
+    """
+    if not isinstance(cihaz, str) or not re.fullmatch(r"[0-9a-f]{32}", cihaz):
+        cihaz = secrets.token_hex(16)     # eski sayfa ya da kapalı depolama: yalnızca bu kayıt için geçerli
+    return hashlib.blake2b(cihaz.encode(), person=b"karsi-sandalye", digest_size=8).hexdigest()
+
+
 def aktif_mi(k):
     return time.time() - k["gorulme"] < BEKLEYEN_ZAMAN_ASIMI
 
@@ -160,8 +190,8 @@ def ilerlet(m):
 
 
 def kapat(m, evre):
-    """Masa kapanınca sohbet hemen, ipuçları ve kalan her şey SILME_SURESI sonra silinir."""
-    m.update(evre=evre, mesajlar=[], sinyaller={})
+    """Kapanan masanın sohbeti artık gösterilmez; kalan kişi şikâyet edebilsin diye en geç SILME_SURESI sonra silinir."""
+    m.update(evre=evre, sinyaller={})
     m.setdefault("kapanis", time.time())
 
 
@@ -181,9 +211,9 @@ def deneme_mi(okul_key):
 
 
 def engelli_mi(k, a):
-    """k, a'yı engelledi mi? Engelin hemen ardından aynı cihazdan açılan yeni kayıt da engelli sayılır."""
+    """k, a'yı engelledi mi? Cihaz kodu kalıcıdır; tarayıcı verisini silip hemen dönen de izinden tanınır."""
     an = k["engelli_iz"].get(a["iz"])
-    return a["id"] in k["engelli"] or an is not None and 0 <= a["dogus"] - an < ENGEL_SURESI
+    return a["kod"] in k["engelli"] or an is not None and 0 <= a["dogus"] - an < ENGEL_SURESI
 
 
 def eslestir(k):
@@ -205,7 +235,9 @@ def eslestir(k):
     m = {"kisiler": [a, k], "dakika": min(a["dakika"], k["dakika"]), "tur": 0,
          "sohbet": a["tarz"] == k["tarz"] == "sohbet", "mesajlar": [], "sinyaller": {},
          "oylar": {o: set() for o in OYLAR}, "ipuclari": {}, "bildirildi": False,
-         "baska_okul": not ayni_okul}
+         "baska_okul": not ayni_okul,
+         # Masadan kalkan kişinin kaydı silinir; şikâyet için yazdıkları masayla birlikte durur
+         "yazilan": {x["id"]: {"okul": x["okul"], "ders": x["ders"], "hedef": x["hedef"]} for x in (a, k)}}
     calismaya_gec(m)
     for x in (a, k):
         x.update(durum="masada", masa=m)
@@ -352,6 +384,12 @@ def kota_izni(bayt):
 # ---- istekler ----
 
 def otur(veri, k, iz=b""):
+    kod = cihaz_kodu(veri.get("cihaz"))
+    if kod in YASAKLI:
+        raise Hata("Şikâyetler nedeniyle bu cihazdan masaya oturulamıyor. İtiraz için gizlilik sayfasındaki adrese yaz.")
+    engeller = veri.get("engeller")
+    engeller = {e for e in engeller[-EN_COK_ENGEL:] if isinstance(e, str) and re.fullmatch(r"[0-9a-f]{16}", e)} \
+        if isinstance(engeller, list) else set()
     okul, ders = temiz(veri, "okul", 80), temiz(veri, "ders", 40)
     okul = OKUL_ADLARI.get(sade(okul), okul)
     if len(sade(okul)) < 3:
@@ -359,9 +397,9 @@ def otur(veri, k, iz=b""):
     if not sade(ders):
         raise Hata("Hangi derse çalıştığını yaz.")
     if sade(okul) not in OKUL_ADLARI:
-        iletisimsiz(okul)                 # başka okuldan eşleşen kişi bunu görür
-    hedef = iletisimsiz(temiz(veri, "hedef", 90))
-    iletisimsiz(ders)
+        uygun(okul)                       # başka okuldan eşleşen kişi bunu görür
+    hedef = uygun(temiz(veri, "hedef", 90))
+    uygun(ders)
     if secim(veri, "dakika", SURELER) is None or secim(veri, "tarz", ("sessiz", "sohbet")) is None:
         raise Hata("Süre ve mola tercihini seç.")
     if veri.get("onay") is not True:
@@ -370,9 +408,10 @@ def otur(veri, k, iz=b""):
         if len(kisiler) >= EN_COK_KISI:
             raise Hata("Site şu an çok kalabalık. Birkaç dakika sonra yeniden dene.")
         k = {"anahtar": secrets.token_urlsafe(24), "id": secrets.token_hex(8), "engelli": set(), "adimlar": set(),
-             "engelli_iz": {}, "iz": iz, "dogus": time.time(), "masa": None, "durum": "disarida"}
+             "engelli_iz": {}, "iz": iz, "kod": kod, "dogus": time.time(), "masa": None, "durum": "disarida"}
         kisiler[k["anahtar"]] = k
     kalk(k)
+    k["engelli"] |= engeller
     k.update(okul=okul, okul_key=sade(okul), ders=ders, ders_key=sade(ders),
              hedef=hedef, dakika=veri["dakika"], tarz=veri["tarz"], baska=veri.get("baska") is True,
              rumuz=rumuz_uret(), durum="bekliyor", bekleme=time.time(), gorulme=time.time())
@@ -423,7 +462,7 @@ def mesaj(veri, k):
     cikartma = secim(veri, "cikartma", CIKARTMALAR)
     if veri.get("cikartma") is not None and cikartma is None:
         raise Hata("Bilinmeyen çıkartma.")
-    metin = "" if cikartma else iletisimsiz(temiz(veri, "metin", 300))
+    metin = "" if cikartma else uygun(temiz(veri, "metin", 300))
     # Numarayı parça parça göndermeyi de yakala: "0532", "123", "4567"
     parcalar = [duz(metin)]
     yalniz_sayi = re.compile(r"[\d\s.()/+*-]+").fullmatch
@@ -448,15 +487,39 @@ def ipucu(veri, k):
     metin = temiz(veri, "metin", 120)
     if not metin:
         raise Hata("İpucunu yaz ya da önerilerden birini seç.")
-    m["ipuclari"][k["id"]] = iletisimsiz(metin, siki=True)
+    m["ipuclari"][k["id"]] = uygun(metin, siki=True)
+
+
+def sikayet_yaz(k, neden, aciklama):
+    """Şikâyeti sunucu kaydına tek satır yazar; bunu yalnızca Render hesabının sahibi görür.
+
+    Şikâyet edenin kim olduğu ve kendi mesajları yazılmaz.
+    """
+    m, e = k["masa"], es(k)
+    kayit = {"an": time.strftime("%Y-%m-%d %H:%M", time.gmtime(time.time() + 3 * 3600)), "neden": neden,
+             "aciklama": aciklama, "kod": e["kod"], **m["yazilan"][e["id"]],
+             # İpucunu yalnızca şikâyet eden de görebildiyse ekle
+             "ipucu": m["ipuclari"].get(e["id"]) if len(m["oylar"]["tanis"]) == 2 else None,
+             "mesajlar": [x["cikartma"] or x["metin"] for x in m["mesajlar"] if x["kim"] == e["id"]
+                          and time.time() - x["an"] < SILME_SURESI]}
+    print("DENEME-SIKAYETI" if deneme_mi(sade(kayit["okul"])) else "SIKAYET", json.dumps(kayit, ensure_ascii=False), flush=True)
 
 
 def ayril(veri, k):
+    ek = None
     if k["masa"] and veri.get("bildir") is True:
-        k["engelli"].add(es(k)["id"])
-        k["engelli_iz"][es(k)["iz"]] = time.time()
+        if veri.get("neden") is not None:
+            neden = secim(veri, "neden", SIKAYET_NEDENLERI)
+            if neden is None:
+                raise Hata("Şikâyet nedenini seç.")
+            sikayet_yaz(k, neden, temiz(veri, "aciklama", 200))
+        e = es(k)
+        k["engelli"].add(e["kod"])
+        k["engelli_iz"][e["iz"]] = time.time()
         k["masa"]["bildirildi"] = True
+        ek = {"engel": e["kod"]}          # engelleyenin cihazı saklar, sonraki oturuşlarda geri gönderir
     kalk(k)
+    return ek
 
 
 def baska_ac(veri, k):
@@ -491,7 +554,7 @@ def gorunum(k):
                  es={"rumuz": e["rumuz"], "okul": e["okul"] if m["baska_okul"] else None, "ders": e["ders"], "hedef": e["hedef"],
                      "ekranda": aktif_mi(e), "sinyal": s.get(e["id"], {}).get("ad")} if acik else None,
                  benim_sinyal=s.get(k["id"], {}).get("ad"),
-                 mesajlar=[{"ben": x["kim"] == k["id"], "metin": x["metin"], "cikartma": x["cikartma"]} for x in m["mesajlar"]],
+                 mesajlar=[{"ben": x["kim"] == k["id"], "metin": x["metin"], "cikartma": x["cikartma"]} for x in m["mesajlar"]] if acik else [],
                  oy={"mola": k["id"] in o["mola"], "es_mola": e["id"] in o["mola"],
                      "tur": k["id"] in o["tur"], "es_tur": e["id"] in o["tur"],
                      # Karşı tarafın tanışma isteği yalnızca karşılıklıysa görünür
@@ -525,7 +588,12 @@ def oku(dosya, _degisme):
     """Dosyanın içeriği, sıkıştırılmışı ve başlıkları."""
     ham = dosya.read_bytes()
     csp, onbellek = "default-src 'none'; frame-ancestors 'none'", "public, max-age=604800"
-    if dosya == SAYFA:
+    if dosya == GIZLILIK:
+        for ad, bos in (("VERI_SORUMLUSU", "Karşı Sandalye ekibi"), ("ILETISIM_EPOSTA", "Henüz eklenmedi")):
+            ham = ham.replace(f"{{{{{ad}}}}}".encode(), html.escape(os.environ.get(ad) or bos).encode())
+        csp = "default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+        onbellek = "public, max-age=3600"
+    elif dosya == SAYFA:
         # Yalnızca sayfanın kendi kodu çalışsın: içeriğinin özeti tarayıcıya bildirilir
         ham = ham.replace(b"\r\n", b"\n").replace(b'name="surum" content=""', f'name="surum" content="{surum()}"'.encode(), 1)
         ozet = {e: "'sha256-" + base64.b64encode(hashlib.sha256(
@@ -637,7 +705,7 @@ class Isleyici(BaseHTTPRequestHandler):
     def do_GET(self):
         self.close_connection = True
         yol = self.path.split("?")[0]
-        dosya = {"/": SAYFA, "/universiteler.json": OKUL_DOSYASI}.get(yol) or EK_DOSYALAR.get(yol)
+        dosya = {"/": SAYFA, "/universiteler.json": OKUL_DOSYASI, "/gizlilik": GIZLILIK}.get(yol) or EK_DOSYALAR.get(yol)
         ham, sikisik, tur, csp, onbellek = oku(dosya, dosya.stat().st_mtime) if dosya else (b"", b"", "", "", "")
         # Aynı kütüphaneden gelen onlarca kişiye yeter, sürekli indirene yetmez
         with kilit:
@@ -704,8 +772,8 @@ class Isleyici(BaseHTTPRequestHandler):
             if not (izin(kisi_kovalari, ("otur", k["id"]), 1 / 15, 6) if k else izin(yeni_kovalari, ip, .15, 90)):
                 return cok_hizli
             return 200, otur(veri, k, self.ozet(ip.hex() + self.headers.get("User-Agent", "")))
-        EYLEMLER[self.path](veri, k)
-        return 200, gorunum(k)
+        ek = EYLEMLER[self.path](veri, k)
+        return 200, gorunum(k) | (ek or {})
 
     def log_message(self, *a):
         pass
@@ -720,6 +788,8 @@ if __name__ == "__main__":
     hiz = max(1.0, a.hiz)
     threading.Thread(target=surekli_supur, daemon=True).start()
     sunucu = Sunucu(("0.0.0.0" if a.ag or "PORT" in os.environ else "127.0.0.1", a.port), Isleyici)
+    if not os.environ.get("ILETISIM_EPOSTA"):
+        print("UYARI: ILETISIM_EPOSTA ayarlanmamis, gizlilik sayfasinda iletisim adresi yok", flush=True)
     print(f"Hazir: http://localhost:{a.port}", flush=True)
     try:
         sunucu.serve_forever()

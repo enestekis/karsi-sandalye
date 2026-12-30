@@ -13,7 +13,15 @@ Kütüphanede yalnız çalışan öğrencileri, aynı anda çalışan biriyle an
 
 ## Gizlilik
 
-Ad, e-posta ve konum istenmez. Yazılanlar yalnızca bellekte durur ve iş bitince en geç 10 dakika içinde silinir. Telefon numarası, kullanıcı adı ve bağlantı yazılması engellenmeye çalışılır.
+Ad, e-posta ve konum istenmez. Yazılanlar yalnızca bellekte durur ve iş bitince en geç 10 dakika içinde silinir; tek istisna şikâyettir. Telefon numarası, kullanıcı adı, bağlantı, küfür, tehdit ve cinsel içerik yazılması engellenmeye çalışılır. Ayrıntısı sitede `/gizlilik` sayfasında.
+
+## Şikâyetler
+
+Biri şikâyet edince sunucu kaydına `SIKAYET` ile başlayan tek satır düşer: neden, karşıdakinin o masada yazdıkları ve cihaz kodu (`kod`). Render panelinde kayıtlarda `SIKAYET` diye ara. **Kendiliğinden haber gelmez, düzenli bakmak gerekir**; Render'ın ücretsiz çalışma alanında kayıtlar 7 gün durur.
+
+Bir cihazı uzaklaştırmak için `kod` değerini Render'da `YASAKLI_KODLAR` değişkenine ekle (virgülle ayır). Tarayıcı verisini silen kişi yeni kod alır; hesap olmadığı için bunun kesin çözümü yoktur.
+
+Gizlilik sayfasındaki ad ve adres `VERI_SORUMLUSU` ile `ILETISIM_EPOSTA` değişkenlerinden gelir.
 
 ## Çalıştırma
 
@@ -22,6 +30,8 @@ Python 3.14 yeterli, ek paket gerekmez:
 ```
 python sunucu.py
 ```
+
+Testler: `python -m unittest`
 
 Sonra http://localhost:8000 adresini aç. `--ag` aynı ağdaki telefonlara açar, `--hiz 60` denemek için zamanı hızlandırır.
 
