@@ -7,8 +7,8 @@
 - **Yaş:** 18 ve üzeri (uygulama da girişte bunu onaylatıyor)
 - **Fiyat:** Ücretsiz, reklam ve uygulama içi satın alma yok
 - **Site:** https://karsi-sandalye.onrender.com
-- **Gizlilik sayfası:** https://karsi-sandalye.onrender.com/gizlilik (henüz yayında değil)
-- **Destek e-postası:** [eklenecek]
+- **Gizlilik sayfası:** https://karsi-sandalye.onrender.com/gizlilik
+- **Destek e-postası:** [eklenecek; Render'da `ILETISIM_EPOSTA`]
 - **Görüntüler:** `appstore/` ve `play/`, uygulamanın kendi ekranlarından alındı; içlerinde gerçek kişi yok
 
 ## Google Play
@@ -34,8 +34,9 @@ Nasıl çalışır?
 Rahat ve güvenli
 • Hesap açılmaz. Ad, e-posta, telefon ya da konum istenmez.
 • Telefon numarası, kullanıcı adı ve bağlantı paylaşımı engellenmeye çalışılır.
-• Rahatsız olursan tek dokunuşla masadan kalkar ve o kişiyi engellersin.
-• Mesajlar en geç 10 dakika içinde silinir.
+• Küfür, tehdit ve cinsel içerik süzgeçten geçer.
+• Rahatsız olursan masadan kalkar, o kişiyi kalıcı olarak engeller ve şikâyet edersin.
+• Mesajlar en geç 10 dakika içinde silinir. Yalnızca şikâyet edilenler incelenmek üzere saklanır.
 
 18 yaş ve üzeri üniversite öğrencileri içindir. Kullanmak için internet gerekir.
 
@@ -48,7 +49,7 @@ Rahat ve güvenli
 
 **İnceleme ekibine not (İngilizce istenir)**
 
-> Karşı Sandalye is a study-timer app for university students (18+). Two students who are studying at the same time share one timer. Messaging is disabled while studying. A short text chat is available only during the 10-minute break and only if both students chose it. Photos, video and voice cannot be sent. The server filters links, phone numbers and usernames. Users must accept the community rules before first use, can leave and block the other person with one tap, and can then report them by email; reports are reviewed within 24 hours. There are no accounts, so users appear under a random nickname. To test matching, open the app on two devices (or the app and https://karsi-sandalye.onrender.com) and type the same school name on both, for example "Yayin Kontrol 1". Schools starting with "Yayin Kontrol" are never matched with real users.
+> Karşı Sandalye is a study-timer app for university students (18+). Two students who are studying at the same time share one timer. Messaging is disabled while studying. A short text chat is available only during the 10-minute break and only if both students chose it. Photos, video and voice cannot be sent. The server filters links, phone numbers, usernames, profanity, threats and sexual content. Users must accept the community rules before first use, can leave and permanently block the other person, and can report them in the app with a reason. Reports include what the reported person wrote at that table, are reviewed by the operators, and abusive devices can be banned. There are no accounts, so users appear under a random nickname. To test matching, open the app on two devices (or the app and https://karsi-sandalye.onrender.com) and type the same school name on both, for example "Yayin Kontrol 1". Schools starting with "Yayin Kontrol" are never matched with real users.
 
 Bu not eşleşmenin anonim olduğunu açıkça söylüyor. Saklarsak sonradan kaldırılma riski doğar.
 
@@ -58,9 +59,9 @@ Bu not eşleşmenin anonim olduğunu açıkça söylüyor. Saklarsak sonradan ka
 |---|---|
 | Hesap açılıyor mu? | Hayır |
 | Konum, rehber, kamera, reklam kimliği | Hayır |
-| Kullanıcının yazdıkları (okul, ders, hedef, mesaj) | Evet, yalnızca eşleştirme ve sohbet için; en geç 10 dakikada silinir |
+| Kullanıcının yazdıkları (okul, ders, hedef, mesaj) | Evet, yalnızca eşleştirme ve sohbet için; en geç 10 dakikada silinir. Şikâyet edilirse o masada yazdıkları inceleme için sunucu kaydında 7 ile 30 gün durur |
 | IP adresi | Kendisi kaydedilmez. Saldırıları ve engellenen kişinin dönmesini önlemek için geri çevrilmesi zor bir özeti bellekte tutulur, kullanım bitince en geç 10 dakikada silinir. Render kendi kurallarına göre işleyebilir |
-| Cihaz kodu | Her gün değişen rastgele bir kod; yalnızca aynı ağdaki telefonları ayırt eder. Reklam ya da izleme için kullanılmaz |
+| Cihaz kimliği | Uygulamanın ürettiği iki rastgele kod: kalıcı olanı engelleme ve uzaklaştırma için (sunucu yalnızca özetini görür), her gün değişen öbürü aynı ağdaki telefonları ayırt etmek için. Reklam ya da izleme için kullanılmaz |
 | Kullanım sayıları | Yalnızca günlük toplam, kişiyle bağlantısız |
 | Üçüncü taraflara satış ya da reklam | Yok |
 | Aktarımda şifreleme | Evet (HTTPS) |

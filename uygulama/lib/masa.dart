@@ -24,6 +24,16 @@ String gunlukKod(SharedPreferences depo, DateTime an) {
   return kod;
 }
 
+/// Bu telefonun rastgele kodu; engelin kalıcı olmasını sağlar. Kim olduğunu söylemez, sunucu yalnızca özetini tutar.
+String kaliciKod(SharedPreferences depo) {
+  final kayit = depo.getString('cihaz') ?? '';
+  if (RegExp(r'^[0-9a-f]{32}$').hasMatch(kayit)) return kayit;
+  final r = Random.secure();
+  final kod = [for (var i = 0; i < 16; i++) r.nextInt(256).toRadixString(16).padLeft(2, '0')].join();
+  unawaited(depo.setString('cihaz', kod));
+  return kod;
+}
+
 /// Masanın durumu ve sunucuyla eşitlenmesi. Kurallar sunucudadır; burası gösterir ve sorar.
 class Masa extends ChangeNotifier {
   Masa(this.sunucu, this.cihaz, this.depo);
@@ -42,6 +52,9 @@ class Masa extends ChangeNotifier {
 
   /// Artınca buluşma penceresi kendiliğinden açılır.
   final pencereAc = ValueNotifier(0);
+
+  /// Şikâyet penceresi açıkken buluşma penceresi üstüne açılmasın.
+  bool sikayetAcik = false;
 
   String? _anahtar;
   int _sira = 0, _cizilen = 0, _yolda = 0;
@@ -133,6 +146,7 @@ class Masa extends ChangeNotifier {
         _anahtar = a;
         unawaited(depo.setString('anahtar', a));
       }
+      if (y['engel'] case final String e) _engelEkle(e);
       // Geciken eski yanıtlar ekranı geri almasın
       if (no > _cizilen) {
         _cizilen = no;
@@ -154,6 +168,18 @@ class Masa extends ChangeNotifier {
       _yolda--;
     }
   }
+
+  List<String> get _engeller => depo.getStringList('engeller') ?? const [];
+
+  /// Engellenenlerin kodları bu telefonda durur, masaya otururken sunucuya bildirilir. Sunucu en çok 100 tane kabul eder.
+  void _engelEkle(String kod) {
+    final l = [..._engeller.where((e) => e != kod), kod];
+    unawaited(depo.setStringList('engeller', l.sublist(max(0, l.length - 100))));
+  }
+
+  /// Masadan kaldırır ve kalıcı engeller; [neden] verilirse şikâyeti de sunucuya bildirir.
+  Future<void> engelle({String? neden, String aciklama = ''}) =>
+      iste('ayril', {'bildir': true, if (neden != null) ...{'neden': neden, 'aciklama': aciklama}});
 
   Future<void> eylem(String yol, [Map<String, Object?> veri = const {}]) async {
     try {
@@ -177,6 +203,8 @@ class Masa extends ChangeNotifier {
         'tarz': form.tarz,
         'baska': form.baska,
         'onay': form.onay,
+        'cihaz': kaliciKod(depo),
+        'engeller': _engeller,
       });
       unawaited(cihaz.bildirimIzniIste());
     } on SunucuHatasi catch (h) {

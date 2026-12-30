@@ -29,7 +29,11 @@ class SahteCihaz implements Cihaz {
 
 class SahteSunucu extends Sunucu {
   Map<String, dynamic> yanit = {};
+  Map<String, Object?> son = {};
   SunucuHatasi? hata;
   @override
-  Future<Map<String, dynamic>> iste(String yol, Map<String, Object?> veri) async => hata == null ? {...yanit} : throw hata!;
+  Future<Map<String, dynamic>> iste(String yol, Map<String, Object?> veri) async {
+    son = veri;
+    return hata == null ? {...yanit} : throw hata!;
+  }
 }

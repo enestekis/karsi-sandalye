@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import 'masa.dart';
 import 'metinler.dart';
@@ -58,7 +57,7 @@ class _AnaEkranState extends State<AnaEkran> with WidgetsBindingObserver {
   }
 
   Future<void> _pencere() async {
-    if (_pencereAcik || !mounted) return;
+    if (_pencereAcik || masa.sikayetAcik || !mounted) return;
     _pencereAcik = true;
     await showModalBottomSheet<void>(
       context: context,
@@ -124,7 +123,7 @@ class _AnaEkranState extends State<AnaEkran> with WidgetsBindingObserver {
                       TextButton(onPressed: masa.cihaz.tamZamanliIste, child: const Text('Bildirim gecikebilir. Tam zamanında gelsin')),
                     if (masa.canli) ...[
                       TextButton(onPressed: () => masa.eylem('ayril'), child: const Text('Masadan kalk')),
-                      TextButton(onPressed: () => rahatsizOldum(context, masa), child: const Text('Rahatsız oldum, ayrıl ve engelle')),
+                      TextButton(onPressed: () => rahatsizOldum(context, masa), child: const Text('Şikâyet et ya da engelle')),
                     ],
                     if (masa.disarida)
                       Wrap(
@@ -145,30 +144,119 @@ class _AnaEkranState extends State<AnaEkran> with WidgetsBindingObserver {
   );
 }
 
-/// Önce ayırır ve engeller, sonra isteyene şikâyet yazdırır: kimse masada beklemesin.
+/// Şikâyet ya da yalnızca engel; ikisi de masadan kaldırır.
 Future<void> rahatsizOldum(BuildContext context, Masa masa) async {
-  final kim = masa.es['rumuz'] ?? 'Bilinmiyor', an = DateTime.now().toUtc().toIso8601String();
-  await masa.eylem('ayril', {'bildir': true});
-  if (!context.mounted) return;
-  final bildir = await showDialog<bool>(
+  final mesajci = ScaffoldMessenger.of(context);
+  masa.sikayetAcik = true;
+  final sonuc = await showModalBottomSheet<String>(
     context: context,
-    builder: (context) => AlertDialog(
-      title: const Text('Masadan kalktın'),
-      content: Text('Bu kişi engellendi, yeniden eşleşmezsiniz.${destekEposta.isEmpty ? '' : ' Ne olduğunu bize de yazmak ister misin?'}'),
-      actions: [
-        TextButton(
-          style: TextButton.styleFrom(foregroundColor: Renk.murekkep),
-          onPressed: () => Navigator.pop(context, false),
-          child: const Text('Kapat'),
+    isScrollControlled: true,
+    useSafeArea: true,
+    showDragHandle: true,
+    backgroundColor: Renk.kagit,
+    builder: (_) => SikayetPenceresi(masa),
+  );
+  masa.sikayetAcik = false;
+  if (sonuc != null) mesajci.showSnackBar(SnackBar(content: Text(sonuc), duration: const Duration(seconds: 8)));
+}
+
+class SikayetPenceresi extends StatefulWidget {
+  const SikayetPenceresi(this.masa, {super.key});
+  final Masa masa;
+  @override
+  State<SikayetPenceresi> createState() => _SikayetPenceresiState();
+}
+
+class _SikayetPenceresiState extends State<SikayetPenceresi> {
+  final _aciklama = TextEditingController();
+  String? _neden, _hata;
+  bool _gidiyor = false;
+
+  @override
+  void dispose() {
+    _aciklama.dispose();
+    super.dispose();
+  }
+
+  Future<void> _gonder({required bool sikayet}) async {
+    if (sikayet && _neden == null) return setState(() => _hata = 'Şikâyet nedenini seç.');
+    setState(() {
+      _gidiyor = true;
+      _hata = null;
+    });
+    try {
+      await (sikayet ? widget.masa.engelle(neden: _neden, aciklama: _aciklama.text) : widget.masa.engelle());
+      if (!mounted) return;
+      Navigator.pop(
+        context,
+        sikayet
+            ? 'Şikâyetin alındı. Bu kişiyle bir daha eşleşmeyeceksin. Tehlikede olduğunu düşünüyorsan 112\'yi ara.'
+            : 'Bu kişi engellendi. Bir daha eşleşmeyeceksiniz.',
+      );
+    } on SunucuHatasi catch (h) {
+      if (mounted) {
+        setState(() {
+          _gidiyor = false;
+          _hata = h.mesaj;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
+    child: SingleChildScrollView(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: Kagit(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 10,
+          children: [
+            Semantics(header: true, child: Text('Ne oldu?', style: baslikYazisi.copyWith(fontSize: 24))),
+            const Text('İkisinde de masadan kalkarsın ve bu kişiyle bir daha eşleşmezsin.'),
+            RadioGroup<String>(
+              groupValue: _neden,
+              onChanged: (n) => setState(() {
+                _neden = n;
+                _hata = null;
+              }),
+              child: Material(
+                type: MaterialType.transparency,
+                child: Column(
+                  children: [
+                    for (final MapEntry(:key, :value) in sikayetNedenleri.entries)
+                      RadioListTile(value: key, title: Text(value), contentPadding: EdgeInsets.zero),
+                  ],
+                ),
+              ),
+            ),
+            TextField(
+              controller: _aciklama,
+              maxLength: 200,
+              buildCounter: sayacsiz,
+              decoration: const InputDecoration(labelText: 'Eklemek istediğin', hintText: 'Boş bırakabilirsin'),
+            ),
+            const Text(
+              'Karşındakinin bu masada son 10 dakikada yazdıkları şikâyete eklenir. Senin mesajların eklenmez.',
+              style: TextStyle(color: Renk.soluk, fontSize: 15),
+            ),
+            if (_hata != null)
+              Semantics(
+                liveRegion: true,
+                child: Text(_hata!, style: const TextStyle(color: Renk.uyari, fontWeight: FontWeight.w700)),
+              ),
+            FilledButton(onPressed: _gidiyor ? null : () => _gonder(sikayet: true), child: const Text('Şikâyet et ve engelle')),
+            OutlinedButton(onPressed: _gidiyor ? null : () => _gonder(sikayet: false), child: const Text('Yalnızca engelle')),
+            TextButton(
+              style: TextButton.styleFrom(foregroundColor: Renk.murekkep),
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Vazgeç'),
+            ),
+          ],
         ),
-        if (destekEposta.isNotEmpty) FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Şikâyet et')),
-      ],
+      ),
     ),
   );
-  if (bildir != true) return;
-  final konu = Uri.encodeComponent('Karşı Sandalye şikâyeti');
-  final govde = Uri.encodeComponent('Karşımdaki rumuz: $kim\nZaman (UTC): $an\n\nNe oldu:\n');
-  await launchUrl(Uri.parse('mailto:$destekEposta?subject=$konu&body=$govde'));
 }
 
 class Giris extends StatefulWidget {
@@ -865,7 +953,7 @@ class Son extends StatelessWidget {
           if (masa.tanisma) Text(bulusmaMetni(masa.g), textAlign: TextAlign.center, style: beyaz),
           FilledButton(onPressed: masa.mesgul ? null : masa.otur, child: const Text('Yeni birini bekle')),
           TextButton(onPressed: () => masa.eylem('ayril'), child: const Text('Başa dön')),
-          TextButton(onPressed: () => rahatsizOldum(context, masa), child: const Text('Rahatsız oldum, bir daha eşleştirme')),
+          TextButton(onPressed: () => rahatsizOldum(context, masa), child: const Text('Şikâyet et ya da engelle')),
         ],
       ),
     );

@@ -13,8 +13,8 @@ Aynı kod iki telefonda da çalışır.
 | App Store görüntüleri (1290 x 2796) | [`magaza/appstore/`](../magaza/appstore) |
 | Google Play görüntüleri, simge, kapak | [`magaza/play/`](../magaza/play) |
 | Karekod, afiş, yapışkan not | [`karekod/`](../karekod) |
-| Gizlilik sayfası (henüz yayında değil) | `gizlilik-sayfasi` dalı, `gizlilik.html` |
-| Sitenin ve sunucunun kodu | `sunucu.py`, `index.html` |
+| Gizlilik sayfası (yayında: `/gizlilik`) | `gizlilik.html` |
+| Sitenin ve sunucunun kodu | `sunucu.py`, `suzgec.py`, `index.html` |
 
 Hepsini almak için: `git clone -b iphone-uygulamasi https://github.com/enestekis/karsi-sandalye.git`
 
@@ -27,7 +27,7 @@ Hepsini almak için: `git clone -b iphone-uygulamasi https://github.com/enesteki
 
 | | Durum |
 |---|---|
-| Android | Derlendi; Android sanal telefonda siteyle eşleşme, bildirim ve şikâyet e-postası denendi. Gerçek telefonda açılmadı. |
+| Android | Derlendi; Android sanal telefonda siteyle eşleşme, bildirim denendi. Şikâyet penceresi ve kalıcı engel sonradan eklendi, otomatik testlerden geçti. Gerçek telefonda açılmadı. |
 | iPhone | **Henüz bir Mac'te derlenmedi, gerçek iPhone'da açılmadı.** İlk iş bu. |
 
 # iPhone
@@ -46,7 +46,7 @@ Xcode'da `Runner` > `Signing & Capabilities` bölümünde kendi takımını seç
 ## 2. Telefonda deneme
 
 ```
-flutter run --release --dart-define=DESTEK=destek@ornek.com
+flutter run --release
 ```
 
 Bu, canlı siteye bağlanır. Okul olarak listeden seçmek yerine **`Yayin Kontrol abc`** yaz: bu adla başlayan okullar gerçek öğrencilerle eşleşmez ve sayılara girmez. Bir yanda uygulama, öbür yanda sitede aynı adı yazınca ikisi eşleşir.
@@ -55,17 +55,17 @@ Telefonda özellikle bakılacaklar (bilgisayarda denenemedi):
 
 - Süre bitince, telefon kilitliyken bildirim geliyor mu?
 - Beklerken ekran açık kalıyor mu?
-- "Şikâyet et" e-posta uygulamasını açıyor mu?
+- "Şikâyet et ya da engelle" penceresi rahat kullanılıyor mu? (Denerken `Yayin Kontrol` okulunu seç; kayda `DENEME-SIKAYETI` olarak düşer)
 - Klavye açıkken mesaj kutusu görünüyor mu?
 - VoiceOver ile düğmeler okunuyor mu?
 
 ## 3. Mağaza paketi
 
 ```
-flutter build ipa --dart-define=DESTEK=destek@ornek.com
+flutter build ipa
 ```
 
-`DESTEK` **boş bırakılmamalı**: boşsa "Şikâyet et" düğmesi hiç görünmez ve Apple rastgele eşleşmeli sohbetlerde şikâyet yolu ister (Guideline 1.2). Kurallar ekranında "bildirimlere 24 saat içinde bakılır" yazıyor; adrese gerçekten bakılmalı.
+Şikâyetler siteyle aynı yere düşer: sunucu kaydında `SIKAYET` satırı. **Kimseye kendiliğinden haber gitmez**; mağaza yayınından sonra Render kayıtlarına her gün bakacak biri belli olmalı. Apple rastgele eşleşmeli sohbetlerde şikâyetlere zamanında yanıt ister (Guideline 1.2).
 
 Her yeni yüklemede `pubspec.yaml` içindeki `version` artmalı (`1.0.0+1` > `1.0.0+2`).
 
@@ -77,7 +77,7 @@ Gerekenler: Android Studio (Android SDK 36) ve Flutter 3.44.6 ya da daha yenisi.
 
 ```
 flutter pub get
-flutter run --release --dart-define=DESTEK=destek@ornek.com
+flutter run --release
 ```
 
 Yukarıdaki `Yayin Kontrol abc` notu burada da geçerli.
@@ -106,7 +106,7 @@ Bu iki dosyayı **GitHub'a koyma** (`.gitignore` engelliyor) ve güvenli bir yer
 ## 3. Mağaza paketi
 
 ```
-flutter build appbundle --dart-define=DESTEK=destek@ornek.com
+flutter build appbundle
 ```
 
 Çıkan dosya: `build/app/outputs/bundle/release/app-release.aab`. `key.properties` yoksa paket deneme anahtarıyla imzalanır ve Play Store kabul etmez.
@@ -115,8 +115,7 @@ flutter build appbundle --dart-define=DESTEK=destek@ornek.com
 
 # Yayından önce eksik olanlar
 
-- Destek e-postası
-- Gizlilik sayfasının yayını. Hazır ve denendi; destek e-postası ve tarih yazılınca `main`'e alınacak. Adresi `https://karsi-sandalye.onrender.com/gizlilik` olacak, uygulamadaki bağlantı da oraya gider
+- Destek e-postası: Render'da `ILETISIM_EPOSTA` değişkenine yazılınca gizlilik sayfasında görünür. Depoya yazma
 - KVKK için veri sorumlusunun kim olarak yazılacağı ve metnin bir hukukçuya gösterilmesi
 - iPhone derlemesi ve gerçek telefonlarda deneme
 

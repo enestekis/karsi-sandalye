@@ -133,7 +133,7 @@ void main() {
 
     // Sitedeki öğrenci aynı okulu yazıp oturur
     final g = await site.iste('otur', {
-      'okul': okul, 'ders': 'fizik 1', 'hedef': 'Vize konularını tekrar etmek', 'dakika': 25, 'tarz': 'sohbet', 'baska': false, 'onay': true,
+      'okul': okul, 'ders': 'fizik 1', 'hedef': 'Vize konularını tekrar etmek', 'dakika': 25, 'tarz': 'sohbet', 'baska': false, 'onay': true, 'cihaz': 'ab' * 16,
     });
     expect(g['durum'], 'masada', reason: 'site kullanıcısı bekleyen uygulama kullanıcısıyla hemen eşleşmeli');
     await bekle(t, find.text('Erken mola öner'));
@@ -194,10 +194,18 @@ void main() {
     await t.pump(const Duration(milliseconds: 700));
 
     // Rahatsız olunca ayrıl ve engelle: aynı iki kişi yeniden eşleşmez
-    await dokun(t, find.text('Rahatsız oldum, ayrıl ve engelle'));
-    await bekle(t, find.text('Masadan kalktın'));
-    await cek('10-engel');
-    await dokun(t, find.text('Kapat'));
+    await dokun(t, find.text('Şikâyet et ya da engelle'));
+    await bekle(t, find.text('Ne oldu?'));
+    await dokun(t, find.text('Şikâyet et ve engelle'));
+    expect(find.text('Şikâyet nedenini seç.'), findsOneWidget);
+    expect(masa.canli, isTrue, reason: 'neden seçmeden masadan kalkmamalı');
+    await dokun(t, find.text('Hakaret ya da taciz'));
+    await cek('10-sikayet');
+    await dokun(t, find.text('Şikâyet et ve engelle'));
+    await bekle(t, find.textContaining('Şikâyetin alındı'));
+    await cek('11-alindi');
+    await t.drag(find.byType(SnackBar), const Offset(0, 300));
+    await t.pump(const Duration(milliseconds: 600));
     expect(masa.disarida, isTrue);
     expect((await site.iste('durum'))['evre'], 'ayrildi');
     await dokun(t, find.text('Masaya otur'));
@@ -207,6 +215,15 @@ void main() {
     });
     expect(y['durum'], 'bekliyor', reason: 'engellenen kişi yeniden karşısına gelmemeli');
     await site.iste('ayril');
+
+    // Başka tarayıcı kimliğiyle ama aynı cihaz koduyla dönse de engel sürer
+    final donen = Sunucu()..cihazKodu = 'yeni-kimlik';
+    final d = await donen.iste('otur', {
+      'okul': okul, 'ders': 'fizik 1', 'hedef': '', 'dakika': 25, 'tarz': 'sohbet', 'baska': false, 'onay': true, 'cihaz': 'ab' * 16,
+    });
+    expect(d['durum'], 'bekliyor', reason: 'kalıcı engel cihaz koduyla işlemeli');
+    await donen.iste('ayril', {'anahtar': d['anahtar']});
+    donen.kapat();
 
     // Engel, aynı ağdaki başka bir uygulama kullanıcısını etkilemez
     final baska = Sunucu()..cihazKodu = 'baska-telefon';

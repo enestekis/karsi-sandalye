@@ -70,6 +70,23 @@ void main() {
     m.dispose();
   });
 
+  test('engel telefonda kalır, sonraki oturuşta gönderilir ve 100 kişiyle sınırlıdır', () async {
+    SharedPreferences.setMockInitialValues({'engeller': [for (var i = 0; i < 100; i++) 'eski$i']});
+    final depo = await SharedPreferences.getInstance();
+    final s = SahteSunucu(), m = Masa(s, SahteCihaz(), depo);
+    s.yanit = {'durum': 'disarida', 'engel': '0123456789abcdef'};
+    await m.engelle(neden: 'hakaret', aciklama: 'x');
+    expect(s.son, containsPair('bildir', true));
+    expect(s.son, containsPair('neden', 'hakaret'));
+    s.yanit = {'durum': 'disarida'};
+    await m.otur();
+    final l = s.son['engeller']! as List;
+    expect((l.length, l.first, l.last), (100, 'eski1', '0123456789abcdef'));
+    expect(s.son['cihaz'], matches(r'^[0-9a-f]{32}$'));
+    expect(kaliciKod(depo), s.son['cihaz'], reason: 'kod her oturuşta aynı kalmalı');
+    m.dispose();
+  });
+
   test('cihaz kodu gün içinde aynı kalır, ertesi gün değişir', () async {
     SharedPreferences.setMockInitialValues({});
     final depo = await SharedPreferences.getInstance();
