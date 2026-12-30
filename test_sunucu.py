@@ -145,5 +145,65 @@ class Gizlilik(Temel):
         self.assertNotIn("{{", sayfa)
 
 
+class Bildirim(Temel):
+    def setUp(self):
+        super().setUp()
+        s.haber_bekleyen.clear()
+        self.istekler, self.hatalar, self.uykular = [], [], []
+        for hedef, ad, yeni in ((s, "BILDIRIM_ADRESI", "https://ornek.invalid/gizli-ad"), (s.urllib.request, "urlopen", self.ac),
+                                (s.time, "sleep", self.uyu)):
+            y = mock.patch.object(hedef, ad, yeni)
+            y.start()
+            self.addCleanup(y.stop)
+
+    def ac(self, istek, timeout):
+        self.istekler.append(istek)
+        if self.hatalar:
+            raise self.hatalar.pop()
+        return contextlib.nullcontext()
+
+    def uyu(self, sn):
+        self.uykular.append(sn)
+
+    def sikayet(self, okul="ODTÜ"):
+        with mock.patch.object(s.threading, "Thread") as t:
+            a, b = self.otur(A, okul=okul), self.otur(B, okul=okul, hedef="Gizli hedef")
+            s.ayril({"bildir": True, "neden": "hakaret", "aciklama": "gizli açıklama"}, a)
+            s.kisiler.clear()
+        return t
+
+    def test_disariya_yalnizca_sayi_gider(self):
+        t = self.sikayet()
+        self.assertEqual(t.call_count, 1)
+        s.haber_dongusu(False)
+        self.assertEqual([x.data.decode() for x in self.istekler], ["1 yeni şikâyet var. Render kayıtlarında SIKAYET diye ara."])
+        self.assertTrue(all(x.isascii() for x in self.istekler[0].headers.values()))
+        self.assertEqual(s.haber_bekleyen, {})
+
+    def test_art_arda_gelenler_toplanir(self):
+        self.assertEqual([self.sikayet().call_count for _ in range(3)], [1, 0, 0])
+        s.haber_dongusu(False)
+        self.assertEqual(len(self.istekler), 1)
+        self.assertIn(b"3 yeni", self.istekler[0].data)
+
+    def test_deneme_ayri_sayilir(self):
+        self.sikayet("Yayin Kontrol 1")
+        self.assertEqual(s.haber_bekleyen, {True: 1})
+
+    def test_gonderilemezse_sayi_kaybolmaz_adres_yazilmaz(self):
+        self.sikayet()
+        self.hatalar = [OSError("https://ornek.invalid/gizli-ad")] * 3
+        s.haber_dongusu(False)
+        self.assertEqual(len(self.istekler), 4)
+        self.assertIn(b"1 yeni", self.istekler[-1].data)
+        self.assertIn("BILDIRIM-GONDERILEMEDI OSError", self.cikti.getvalue())
+        self.assertNotIn("gizli-ad", self.cikti.getvalue())
+
+    def test_adres_yoksa_sessiz(self):
+        with mock.patch.object(s, "BILDIRIM_ADRESI", ""):
+            self.assertEqual(self.sikayet().call_count, 0)
+        self.assertEqual(len(self.sikayetler()), 1)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -12,6 +12,7 @@ Ortam değişkenleri (hepsi isteğe bağlı):
   ILETISIM_EPOSTA    gizlilik sayfasında gösterilen iletişim adresi
   VERI_SORUMLUSU     gizlilik sayfasında gösterilen ad
   YASAKLI_KODLAR     şikâyet kaydındaki "kod" değerleri, virgülle; bu cihazlar masaya oturamaz
+  BILDIRIM_ADRESI    https://ntfy.sh/<tahmin edilemeyen ad>; şikâyet gelince buraya yalnızca sayısı gönderilir
 """
 import argparse
 import base64
@@ -29,6 +30,7 @@ import sys
 import threading
 import time
 import unicodedata
+import urllib.request
 from functools import lru_cache
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -55,6 +57,8 @@ OYLAR = {"mola", "tur", "tanis"}
 SIKAYET_NEDENLERI = ("hakaret", "cinsel", "tehdit", "yas", "diger")
 EN_COK_ENGEL = 100          # bir cihazın gönderebildiği kalıcı engel sayısı; istek 4 KB'ı aşmasın
 YASAKLI = {k.strip() for k in os.environ.get("YASAKLI_KODLAR", "").split(",") if k.strip()}
+BILDIRIM_ADRESI = os.environ.get("BILDIRIM_ADRESI", "").strip()
+BILDIRIM_ARASI = 600        # saniye; arka arkaya gelen şikâyetler tek bildirimde toplanır
 CIKARTMALAR = {"selam", "kahve", "kitap", "beyin", "dayan", "uyku", "helal", "basardik"}
 
 SIFATLAR = ["Uykusuz", "Sakin", "Dalgın", "İnatçı", "Meraklı", "Kahveli", "Sessiz",
@@ -502,7 +506,54 @@ def sikayet_yaz(k, neden, aciklama):
              "ipucu": m["ipuclari"].get(e["id"]) if len(m["oylar"]["tanis"]) == 2 else None,
              "mesajlar": [x["cikartma"] or x["metin"] for x in m["mesajlar"] if x["kim"] == e["id"]
                           and time.time() - x["an"] < SILME_SURESI]}
-    print("DENEME-SIKAYETI" if deneme_mi(sade(kayit["okul"])) else "SIKAYET", json.dumps(kayit, ensure_ascii=False), flush=True)
+    deneme = deneme_mi(sade(kayit["okul"]))
+    print("DENEME-SIKAYETI" if deneme else "SIKAYET", json.dumps(kayit, ensure_ascii=False), flush=True)
+    haber_ver(deneme)
+
+
+haber_bekleyen = {}   # deneme mi -> henüz bildirilmemiş şikâyet sayısı; anahtar varsa gönderen iş parçacığı çalışıyor
+
+
+def haber_ver(deneme):
+    """Yöneticinin telefonuna şikâyet geldiğini bildirir. İsteği bekletmez, hata verse de şikâyet kayıttadır."""
+    if not BILDIRIM_ADRESI.startswith("https://"):
+        return
+    with kilit:
+        calisiyor = deneme in haber_bekleyen
+        haber_bekleyen[deneme] = haber_bekleyen.get(deneme, 0) + 1
+    if not calisiyor:
+        threading.Thread(target=haber_dongusu, args=(deneme,), daemon=True).start()
+
+
+def haber_dongusu(deneme):
+    while True:
+        with kilit:
+            sayi = haber_bekleyen[deneme]
+            if not sayi:
+                del haber_bekleyen[deneme]
+                return
+            haber_bekleyen[deneme] = 0
+        if not haber_gonder(sayi, deneme):
+            with kilit:
+                haber_bekleyen[deneme] += sayi   # sonraki turda yeniden dene
+        time.sleep(BILDIRIM_ARASI)
+
+
+def haber_gonder(sayi, deneme):
+    """Dışarıya yalnızca sayı gider: okul, mesaj, kod ya da sitenin adı gönderilmez."""
+    baslik = "Deneme şikâyeti" if deneme else "Yeni şikâyet"
+    metin = f"{sayi} {'deneme şikâyeti' if deneme else 'yeni şikâyet'} var. Render kayıtlarında {'DENEME-SIKAYETI' if deneme else 'SIKAYET'} diye ara."
+    for bekle in (0, 15, 60):
+        time.sleep(bekle)
+        try:
+            istek = urllib.request.Request(BILDIRIM_ADRESI, metin.encode(), {
+                "Title": f"=?UTF-8?B?{base64.b64encode(baslik.encode()).decode()}?=", "Priority": "default" if deneme else "high"})
+            with urllib.request.urlopen(istek, timeout=10):
+                return True
+        except Exception as h:
+            hata = f"{type(h).__name__} {getattr(h, 'code', '')}".strip()
+    print("BILDIRIM-GONDERILEMEDI", hata, flush=True)   # adres gizlidir, yazılmaz
+    return False
 
 
 def ayril(veri, k):
@@ -790,6 +841,8 @@ if __name__ == "__main__":
     sunucu = Sunucu(("0.0.0.0" if a.ag or "PORT" in os.environ else "127.0.0.1", a.port), Isleyici)
     if not os.environ.get("ILETISIM_EPOSTA"):
         print("UYARI: ILETISIM_EPOSTA ayarlanmamis, gizlilik sayfasinda iletisim adresi yok", flush=True)
+    if not BILDIRIM_ADRESI.startswith("https://"):
+        print("UYARI: BILDIRIM_ADRESI yok ya da https:// ile baslamiyor, sikayet gelince kimseye haber gitmez", flush=True)
     print(f"Hazir: http://localhost:{a.port}", flush=True)
     try:
         sunucu.serve_forever()

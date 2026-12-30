@@ -17,3 +17,5 @@ services:
         sync: false
       - key: YASAKLI_KODLAR
         sync: false
+      - key: BILDIRIM_ADRESI
+        sync: false
