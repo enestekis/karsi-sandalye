@@ -123,12 +123,12 @@ dialog::backdrop { background: #14173ad9; }
 
 /* Bekleme */
 #bekleme, #son { text-align: center; display: grid; justify-items: center; gap: 1rem; }
-#bekleme p, #son p { max-width: 46ch; }
+#bekleme p, #son p { max-width: 46ch; text-wrap: balance; }
 #tek, #oneri { display: grid; justify-items: center; gap: .6rem; padding: 1rem 1.25rem; border: 2px solid #6169bd; border-radius: 14px; width: min(400px, 100%); }
 #oneri { border-color: var(--isik); }
 #tek-baslik, #oneri strong { font: 600 1.25rem/1.2 var(--baslik); }
 #tek-sayac { font: 700 clamp(3rem, 14vw, 4rem)/1 var(--baslik); font-variant-numeric: tabular-nums lining-nums; }
-#tek button, #oneri button { min-height: 44px; }
+#tek button, #oneri button, #haber-ac { min-height: 44px; }
 .lamba { width: 110px; height: 110px; border-radius: 50%; background: var(--abajur); border: 9px solid #0e553f; display: grid; place-items: center; }
 .lamba i { width: 24px; height: 24px; border-radius: 50%; background: var(--isik); animation: kirp 2.8s ease-in-out infinite; }
 @keyframes kirp { 50% { opacity: .25; } }
@@ -227,7 +227,7 @@ footer ul { padding-left: 1.2rem; display: grid; gap: .4rem; }
 .masa-saati strong { font: 600 1.25rem/1.25 var(--baslik); }
 .masa-saati .baglanti { min-height: 44px; }
 .tanitim .masa-saati { margin-top: 1rem; padding: .5rem 1rem; width: fit-content; border: 2px solid var(--isik); border-radius: 12px; }
-#bekleme .masa-saati { justify-content: center; }
+#bekleme .masa-saati { justify-content: center; font-size: 1rem; }
 .masa-saati strong { flex-basis: 100%; }
 .masa-saati p { margin: 0 !important; font-size: 1rem; }
 #cagir { display: flex; flex-wrap: wrap; justify-content: center; gap: .6rem; }
@@ -261,6 +261,8 @@ footer ul { padding-left: 1.2rem; display: grid; gap: .4rem; }
   #kimlik { font-size: .95rem; }
   main { padding-inline: .6rem; padding-bottom: max(1rem, env(safe-area-inset-bottom)); }
   .sandalye { width: 130px; height: 24px; }
+  .lamba { width: 88px; height: 88px; }
+  #cagir .dugme { padding-inline: .6rem; }
   .masa { padding: 1.1rem .85rem; }
   #okullar { max-height: 240px; }
   .tanitim p { margin-top: .75rem; font-size: 1.0625rem; }
@@ -321,22 +323,22 @@ footer ul { padding-left: 1.2rem; display: grid; gap: .4rem; }
       <div class="lamba"><i></i></div>
       <h2>Karşına biri oturunca lamba yanacak</h2>
       <p id="bekleme-bilgi"></p>
-      <p id="bekleme-not">Çalışmaya başlayabilirsin. Bu sekmeyi açık bırakman yeterli.</p>
+      <p id="bekleme-not" aria-live="polite"></p>
       <div id="oneri" role="group" aria-labelledby="oneri-baslik" hidden>
         <strong id="oneri-baslik">Başka okullara da bakalım mı?</strong>
-        <p>Okulunda şu an boşta kimse yok. Eşleşirsen karşındaki okulunun adını görür.</p>
+        <p>Karşındaki okulunun adını görür.</p>
         <button class="dugme" type="button" id="oneri-ac">Evet, bak</button>
       </div>
-      <div id="cagir">
-        <button class="dugme cizgili" type="button" id="haber-ac" hidden></button>
-        <button class="dugme cizgili" type="button" id="davet">Arkadaşını çağır</button>
-      </div>
-      <p id="haber-bilgi" aria-live="polite" hidden></p>
-      <div class="masa-saati"><strong>En yoğun aralık: 21.00–01.30</strong><p data-saat></p><button class="baglanti" type="button" data-takvim>Takvime ekle</button></div>
-      <div id="tek" role="group" aria-labelledby="tek-baslik">
+      <div id="tek" role="group" aria-labelledby="tek-baslik" hidden>
         <strong id="tek-baslik"></strong><div id="tek-sayac" role="timer" hidden></div><p id="tek-bilgi"></p>
-        <button class="dugme" type="button" id="tek-basla"></button><button class="baglanti" type="button" id="tek-dur" hidden>Sayacı durdur</button>
+        <button class="baglanti" type="button" id="tek-dur" hidden>Sayacı durdur</button>
       </div>
+      <button class="dugme" type="button" id="haber-ac" hidden></button>
+      <div id="cagir">
+        <button class="dugme cizgili" type="button" id="davet">Arkadaşını çağır</button>
+        <button class="dugme cizgili" type="button" id="tek-basla"></button>
+      </div>
+      <div class="masa-saati"><span>En yoğun aralık: 21.00–01.30</span><button class="baglanti" type="button" data-takvim>Takvime ekle</button></div>
       <button class="baglanti" data-ayril>Vazgeç</button>
     </section>
 
@@ -633,8 +635,8 @@ function ciz(g) {
   yaz("kimlik", g.durum === "disarida" ? "" : `Rumuzun ${g.rumuz}`);
   $("oneri").hidden = !(g.durum === "bekliyor" && !g.baska && g.bekledi >= 15);
   if (g.durum === "bekliyor")
-    yaz("bekleme-bilgi", (g.okulda ? `${g.okul}: şu an ${g.okulda} kişi eşleşmiş çalışıyor.` : `${g.okul}: şu an başka çalışan yok. İlk oturan sensin.`)
-      + (g.baska ? " Kimse gelmezse başka okullara da bakıyoruz." : ""));
+    yaz("bekleme-bilgi", g.okulda ? `${g.okul}: ${g.okulda} kişi eşleşmiş çalışıyor.` + (g.baska ? " Başka okullara da bakıyoruz." : "")
+      : g.baska ? `${g.okul} ve başka okullara bakıyoruz.` : `${g.okul}: ilk oturan sensin.`);
   haberCiz(g);
   if (!canli) { onceki = null; $("pencere").close(); bildirimKapat(); }
   if (!masada) $("sikayet").close();
@@ -763,7 +765,7 @@ function oturumCiz(g) {
   yaz("es-ders", (g.baska_okul ? `${e.okul} öğrencisi, ` : "") + (g.ortak_ders ? `seninle aynı derse çalışıyor: ${e.ders}` : `${e.ders} çalışıyor`));
   yaz("es-hedef", e.hedef ? `Hedefi: ${e.hedef}` : "Hedef yazmadı.");
   yaz("es-durum", !e.ekranda ? "Ekranı kapalı, muhtemelen çalışıyor" : !mola && e.sinyal ? SINYAL[e.sinyal][1] : "Masada");
-  yaz("evre", mola ? "Mola" : `${g.dakika} dakikalık çalışma`);
+  yaz("evre", mola ? "Mola" : `${g.dakika} dakikalık çalışma` + (telefon ? ". Telefonunu kilitleyebilirsin, sayaç işler." : ""));
   $("calisma-alani").hidden = mola; $("mola-alani").hidden = !mola;
   yaz("ben-hedef", g.hedef ? `Hedefin: ${g.hedef}` : `${g.ders} çalışıyorsun. Karşındakine bir işaret bırakabilirsin.`);
   for (const b of $("sinyaller").children) b.setAttribute("aria-pressed", b.dataset.sinyal === g.benim_sinyal);
@@ -796,10 +798,9 @@ function tekAyarla(an) {
 function tekCiz() {      // sayaç işliyorsa kalan süreyi döndürür
   const kalan = Math.ceil((tekBitis - Date.now()) / 1000), isliyor = kalan > 0, bitti = tekBitis && !isliyor;
   if (bitti && !tekCaldi) { tekCaldi = true; navigator.vibrate?.(150); }
-  yaz("tek-baslik", isliyor ? "Tek başına çalışıyorsun" : bitti ? "Süreyi tamamladın" : "Beklerken başla");
-  yaz("tek-bilgi", isliyor ? "Biri gelince ortak süreniz baştan başlar." : bitti ? "Biraz mola ver. Hazır olunca yeniden başlat."
-    : `${durum.sure} dakikalık sayaç senin için işlesin. Biri gelince ortak süreniz baştan başlar.`);
-  yaz("tek-basla", bitti ? "Yeniden başlat" : "Sayacı başlat");
+  yaz("tek-baslik", isliyor ? "Tek başına çalışıyorsun" : "Süreyi tamamladın");
+  yaz("tek-bilgi", isliyor ? "Biri gelince ortak süreniz baştan başlar." : "Biraz mola ver. Hazır olunca yeniden başlat.");
+  yaz("tek-basla", bitti ? "Yeniden başlat" : "Sayacı başlat"); $("tek").hidden = !isliyor && !bitti;
   $("tek-sayac").hidden = $("tek-dur").hidden = !isliyor; $("tek-basla").hidden = isliyor;
   if (isliyor) yaz("tek-sayac", saat(kalan));
   return isliyor && saat(kalan);
@@ -847,10 +848,11 @@ function haberCiz(g) {
   const ekleGerek = iphone && !eklenmis;      // iPhone bildirime yalnızca ana ekrana eklenen sitede izin verir
   $("haber-ac").hidden = !bildirimVar && !ekleGerek;
   $("haber-ac").disabled = haberSuruyor;
+  $("haber-ac").className = g.haberim ? "baglanti" : $("oneri").hidden ? "dugme" : "dugme cizgili";      // aynı anda tek dolu düğme
   yaz("haber-ac", haberSuruyor ? "Hazırlanıyor" : g.haberim ? "Bildirimi iptal et" : "Biri gelince haber ver");
-  const not = (g.haberim ? "Tamam. Gidebilirsin; biri oturunca bu cihaza bir kez bildirim gelir." : haberNotu)
-    || (g.haber ? `Haber bekleyen ${g.haber} kişiye seni bildirdik. Birkaç dakika bekle, gelebilirler.` : "");
-  $("haber-bilgi").hidden = !not; yaz("haber-bilgi", not);
+  const not = (g.haberim ? "Gidebilirsin. Biri oturunca bildirim gelir." : haberNotu)
+    || (g.haber ? `Haber bekleyen ${g.haber} kişiye seni bildirdik, birkaç dakika bekle.` : "");
+  yaz("bekleme-not", not || (telefon ? "Eşleşene kadar bu sayfada kal." : "Bu sekme açık kalsın, çalışmaya başlayabilirsin."));
 }
 async function haberIste() {
   if (await Notification.requestPermission() !== "granted")
@@ -951,7 +953,6 @@ $("sikayet-kapat").onclick = () => $("sikayet").close();
 $("sikayet").onclick = e => { if (e.target === $("sikayet")) $("sikayet").close(); };
 
 localStorage.removeItem("form"); sessionStorage.removeItem("form");   // eski sürümden kalan
-if (telefon) yaz("bekleme-not", "Eşleşene kadar bu sayfada kal. Eşleştikten sonra telefonunu kilitleyebilirsin, sayaç işlemeye devam eder.");
 
 // Yalnızca ilk girişte kendiliğinden açılan 3 adımlık rehber
 const REHBER = [
