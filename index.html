@@ -288,7 +288,7 @@ footer ul { padding-left: 1.2rem; display: grid; gap: .4rem; }
         <p>Çalışırken mesajlaşma yok. Sohbet molada, o da ikiniz isterseniz.</p>
         <div class="tanitim-alt"><button class="dugme cizgili" type="button" id="ekle-ac" hidden>Telefonuna ekle</button>
           <button class="baglanti" type="button" id="rehber-ac">Nasıl çalışıyor?</button></div>
-        <div class="masa-saati"><strong>Masa saati: her akşam 21.00</strong><p data-saat></p><button class="baglanti" type="button" data-takvim>Takvime ekle</button></div>
+        <div class="masa-saati"><strong>En yoğun saat: her akşam 21.00</strong><p data-saat></p><button class="baglanti" type="button" data-takvim>Takvime ekle</button></div>
       </div>
       <form class="kagit" id="form">
         <div class="alan" id="okul-alani">
@@ -332,7 +332,7 @@ footer ul { padding-left: 1.2rem; display: grid; gap: .4rem; }
         <button class="dugme cizgili" type="button" id="davet">Arkadaşını çağır</button>
       </div>
       <p id="haber-bilgi" aria-live="polite" hidden></p>
-      <div class="masa-saati"><strong>Masa saati: her akşam 21.00</strong><p data-saat></p><button class="baglanti" type="button" data-takvim>Takvime ekle</button></div>
+      <div class="masa-saati"><strong>En yoğun saat: her akşam 21.00</strong><p data-saat></p><button class="baglanti" type="button" data-takvim>Takvime ekle</button></div>
       <div id="tek" role="group" aria-labelledby="tek-baslik">
         <strong id="tek-baslik"></strong><div id="tek-sayac" role="timer" hidden></div><p id="tek-bilgi"></p>
         <button class="dugme" type="button" id="tek-basla"></button><button class="baglanti" type="button" id="tek-dur" hidden>Sayacı durdur</button>
@@ -821,7 +821,7 @@ saatCiz(); setInterval(saatCiz, 5000);
 document.querySelectorAll("[data-takvim]").forEach(b => b.onclick = () => {
   const gun = 1440 * DAKIKA, saatte = Math.floor((Date.now() + 180 * DAKIKA) / gun) * gun + (MASA_SAATI - 3) * 60 * DAKIKA;
   const bas = saatte > Date.now() ? saatte : saatte + gun, an = t => new Date(t).toISOString().replace(/[-:]|\.\d+/g, "");
-  $("takvim-google").href = "https://calendar.google.com/calendar/render?" + new URLSearchParams({ action: "TEMPLATE", text: "Karşı Sandalye masa saati",
+  $("takvim-google").href = "https://calendar.google.com/calendar/render?" + new URLSearchParams({ action: "TEMPLATE", text: "Karşı Sandalye: masaya otur",
     dates: `${an(bas)}/${an(bas + 30 * DAKIKA)}`, recur: "RRULE:FREQ=DAILY;COUNT=30", details: `Masaya otur: ${location.origin}` });
   if (iphone) $("takvimler").prepend($("takvim-dosya"));
   $("takvim").showModal?.();

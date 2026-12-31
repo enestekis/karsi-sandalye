@@ -242,7 +242,7 @@ class MasaSaati(Temel):
     def test_sayfadaki_saat_ayni(self):
         sayfa = s.SAYFA.read_text(encoding="utf-8")
         self.assertIn(f"MASA_SAATI = {s.MASA_SAATI},", sayfa)
-        self.assertEqual(sayfa.count(f"her akşam {s.MASA_SAATI}.00"), 2)
+        self.assertEqual(sayfa.count(f"En yoğun saat: her akşam {s.MASA_SAATI}.00"), 2)
 
 
 class Suzgec(Temel):

@@ -661,8 +661,8 @@ def takvim():
         "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Karsi Sandalye//TR", "BEGIN:VEVENT",
         "UID:masa-saati@karsi-sandalye.onrender.com", "DTSTAMP:" + time.strftime("%Y%m%dT%H%M%SZ", time.gmtime(simdi)),
         f"DTSTART:{gun}T{MASA_SAATI - 3:02}0000Z", "DURATION:PT30M", "RRULE:FREQ=DAILY;COUNT=30",
-        "SUMMARY:Karşı Sandalye masa saati", "DESCRIPTION:Masaya otur: " + webpush.SITE, "URL:" + webpush.SITE,
-        "BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:Masa saati yaklaşıyor", "TRIGGER:-PT10M", "END:VALARM",
+        "SUMMARY:Karşı Sandalye: masaya otur", "DESCRIPTION:Masaya otur: " + webpush.SITE, "URL:" + webpush.SITE,
+        "BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:Masaya oturma saati yaklaşıyor", "TRIGGER:-PT10M", "END:VALARM",
         "END:VEVENT", "END:VCALENDAR", ""]).encode()
 
 
