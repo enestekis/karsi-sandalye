@@ -189,6 +189,14 @@ class Haber(Temel):
         s.supur()
         self.assertEqual(s.haberler, {})
 
+    def test_sayfadan_yeni_cikan_eslesince_haber_alir(self):
+        a = self.otur(A)
+        s.haber({"adres": self.ADRES}, a)
+        self.an += 30                                                        # Vazgeç'e basmadan çıktı
+        b = self.otur(B)
+        self.assertEqual((a["durum"], b["durum"]), ("masada", "masada"))
+        self.assertEqual((self.giden(), s.haberler), ([self.ADRES], {}))
+
     def test_istek_son_okulu_izler(self):
         self.iste(A, okul="Boğaziçi")
         s.kalk(self.otur(A))

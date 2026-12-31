@@ -557,7 +557,7 @@ if (!/^[0-9a-f]{32}$/.test(cihaz || "")) {
 }
 const engeller = () => (localStorage.getItem("engeller") || "").split(",").filter(Boolean);
 const engelEkle = kod => localStorage.setItem("engeller", [...engeller().filter(e => e !== kod), kod].slice(-100).join(","));
-let anahtar = depo.getItem("anahtar"), durum = null, bitis = 0, sira = 0, cizilen = 0, yolda = 0, mesajIzi = "", ekranKilidi = null;
+let anahtar = depo.getItem("anahtar") || localStorage.getItem("haber-anahtar"), durum = null, bitis = 0, sira = 0, cizilen = 0, yolda = 0, mesajIzi = "", ekranKilidi = null;
 
 async function iste(yol, veri = {}) {
   const no = ++sira;
@@ -572,7 +572,7 @@ async function iste(yol, veri = {}) {
   $("baglanti-yok").hidden = true;
   if (r.status === 401) {
     const masadaydi = durum && durum.durum !== "disarida";
-    anahtar = null; depo.removeItem("anahtar"); ciz({ durum: "disarida" });
+    anahtar = null; depo.removeItem("anahtar"); localStorage.removeItem("haber-anahtar"); ciz({ durum: "disarida" });
     if (masadaydi) { $("form-hata").textContent = g.hata; $("form-hata").hidden = false; }
   }
   if (!r.ok) throw new Error(g.hata);
@@ -863,6 +863,7 @@ async function haberIste() {
   const abone = await kayit.pushManager.subscribe({ userVisibleOnly: true,
     applicationServerKey: Uint8Array.from(atob(a.replace(/-/g, "+").replace(/_/g, "/")), h => h.charCodeAt(0)) });
   await iste("haber", { adres: abone.endpoint });
+  if (!telefon) localStorage.setItem("haber-anahtar", anahtar);      // sekme kapansa da bildirim aynı masayı açsın
   const { okul, ders, hedef, sure, tarz, baska } = durum;      // bildirime dokununca form dolu gelsin
   localStorage.setItem("haber", JSON.stringify({ an: Date.now(), okul, ders, hedef, sure, tarz, baska }));
 }

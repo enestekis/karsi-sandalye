@@ -1,7 +1,7 @@
 // Yalnızca bildirim için: sayfayı saklamaz, istekleri izlemez
 addEventListener("install", () => skipWaiting());
 addEventListener("push", e => e.waitUntil(registration.showNotification("Masada biri var", {
-  body: "Biri şu an karşısına oturacak birini bekliyor. Hemen gelirsen denk gelebilirsiniz.",
+  body: "Karşına oturacak biri geldi. Hemen gelirsen birlikte çalışabilirsiniz.",
   icon: "/simge/192.png", lang: "tr", tag: "masa" })));
 addEventListener("notificationclick", e => {
   e.notification.close();

@@ -255,6 +255,7 @@ def eslestir(k):
     for x in (a, k):
         x.update(durum="masada", masa=m)
         kisi_adimi(x, "eslesen")
+        haber_yolla(x["kod"])             # bildirim isteyip sayfadan yeni çıkan kişi de eşleşebilir
     masayi_say(k["okul_key"])
 
 
@@ -621,6 +622,15 @@ def haber(veri, k):
         kisi_adimi(k, "haber_isteyen")
 
 
+def haber_yolla(kod):
+    """Bildirimi sıraya koyar ve isteği siler: bir kez gönderilir."""
+    h = haberler.pop(kod, None)
+    if h:
+        haber_kuyrugu.put(h["adres"])
+        if not deneme_mi(h["okul_key"]):
+            adim_say("haber_giden")
+
+
 def haber_sal(k):
     """k bekliyor: haber isteyenlerden onunla eşleşebilecek olanlara bildirim gönderir, sayısını döndürür."""
     if time.gmtime(time.time() + 3 * 3600).tm_hour in HABER_GECE:
@@ -632,11 +642,8 @@ def haber_sal(k):
         if (kod not in masada and deneme_mi(h["okul_key"]) == deneme_mi(k["okul_key"])
                 and (h["okul_key"] == k["okul_key"] or h["baska"] and k["baska"])
                 and kod not in k["engelli"] and k["kod"] not in h["engelli"]):
-            del haberler[kod]             # bir kez gönderilir
-            haber_kuyrugu.put(h["adres"])
+            haber_yolla(kod)
             sayi += 1
-            if not deneme_mi(k["okul_key"]):
-                adim_say("haber_giden")
     return sayi
 
 
