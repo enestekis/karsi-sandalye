@@ -233,17 +233,17 @@ class Haber(Temel):
 class MasaSaati(Temel):
     def test_takvim(self):
         gun = 1e9 - 1e9 % 86400                                              # 9 Eylül 2001 00.00 UTC
-        for saat, bekle in ((19.9, "20010909"), (20, "20010910"), (21.5, "20010910")):
+        for saat, bekle in ((17.9, "20010909"), (18, "20010910"), (21.5, "20010910")):
             self.an = gun + saat * 3600
             t = s.takvim().decode()
-            self.assertIn(f"\r\nDTSTART:{bekle}T200000Z\r\n", t)
+            self.assertIn(f"\r\nDTSTART:{bekle}T180000Z\r\n", t)
             self.assertTrue(all(len(x.encode()) <= 75 for x in t.split("\r\n")))
 
     def test_sayfadaki_saat_ayni(self):
         sayfa = s.SAYFA.read_text(encoding="utf-8")
         self.assertIn(f"MASA_SAATI = {s.MASA_SAATI},", sayfa)
         self.assertEqual(sayfa.count(f"En yoğun aralık: {s.MASA_SAATI}.00–01.30"), 2)
-        self.assertIn(f"Her gece {s.MASA_SAATI}.00", sayfa)
+        self.assertIn(f"Her akşam {s.MASA_SAATI}.00", sayfa)
 
 
 class Suzgec(Temel):
