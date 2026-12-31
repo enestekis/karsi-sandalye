@@ -221,9 +221,21 @@ footer ul { padding-left: 1.2rem; display: grid; gap: .4rem; }
 /* Telefonuna ekle */
 .tanitim-alt { margin-top: 1rem; display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1.25rem; }
 .tanitim-alt .baglanti { min-height: 44px; }
-#ekle-ac { min-height: 44px; padding: .4rem 1rem; background: none; border-color: #c9cdf4; color: var(--kagit); }
-#ekle-ac:hover { background: #30367a; }
-#ekle { padding: 1.25rem; }
+.cizgili { min-height: 44px; padding: .4rem 1rem; background: none; border-color: #c9cdf4; color: var(--kagit); }
+.cizgili:hover { background: #30367a; }
+.masa-saati { display: flex; flex-wrap: wrap; align-items: center; gap: .1rem 1rem; }
+.masa-saati strong { font: 600 1.25rem/1.25 var(--baslik); }
+.masa-saati .baglanti { min-height: 44px; }
+.tanitim .masa-saati { margin-top: 1rem; padding: .5rem 1rem; width: fit-content; border: 2px solid var(--isik); border-radius: 12px; }
+#bekleme .masa-saati { justify-content: center; }
+.masa-saati strong { flex-basis: 100%; }
+.masa-saati p { margin: 0 !important; font-size: 1rem; }
+#cagir { display: flex; flex-wrap: wrap; justify-content: center; gap: .6rem; }
+#ekle, #takvim { padding: 1.25rem; }
+#takvim h2 { font-size: 1.6rem; outline: none; }
+#takvim p { margin-top: .5rem; }
+#takvim a { display: grid; place-items: center; width: 100%; min-height: 46px; margin-top: .75rem; text-decoration: none; }
+#takvim .baglanti { display: block; margin: .6rem auto 0; min-height: 44px; }
 #ekle img { display: block; width: 64px; height: 64px; border-radius: 15px; margin-bottom: .9rem; }
 #ekle h2 { font-size: 1.6rem; outline: none; }
 #ekle p { margin-top: .5rem; }
@@ -274,8 +286,9 @@ footer ul { padding-left: 1.2rem; display: grid; gap: .4rem; }
         <h1>Karşındaki sandalye boş kalmasın.</h1>
         <p>Okulunda, şu an kütüphanede çalışan biriyle anonim olarak aynı masaya otur. Süreniz ortak, adınız gizli.</p>
         <p>Çalışırken mesajlaşma yok. Sohbet molada, o da ikiniz isterseniz.</p>
-        <div class="tanitim-alt"><button class="dugme" type="button" id="ekle-ac" hidden>Telefonuna ekle</button>
+        <div class="tanitim-alt"><button class="dugme cizgili" type="button" id="ekle-ac" hidden>Telefonuna ekle</button>
           <button class="baglanti" type="button" id="rehber-ac">Nasıl çalışıyor?</button></div>
+        <div class="masa-saati"><strong>Masa saati: her akşam 21.00</strong><p data-saat></p><button class="baglanti" type="button" data-takvim>Takvime ekle</button></div>
       </div>
       <form class="kagit" id="form">
         <div class="alan" id="okul-alani">
@@ -314,6 +327,12 @@ footer ul { padding-left: 1.2rem; display: grid; gap: .4rem; }
         <p>Okulunda şu an boşta kimse yok. Eşleşirsen karşındaki okulunun adını görür.</p>
         <button class="dugme" type="button" id="oneri-ac">Evet, bak</button>
       </div>
+      <div id="cagir">
+        <button class="dugme cizgili" type="button" id="haber-ac" hidden></button>
+        <button class="dugme cizgili" type="button" id="davet">Arkadaşını çağır</button>
+      </div>
+      <p id="haber-bilgi" aria-live="polite" hidden></p>
+      <div class="masa-saati"><strong>Masa saati: her akşam 21.00</strong><p data-saat></p><button class="baglanti" type="button" data-takvim>Takvime ekle</button></div>
       <div id="tek" role="group" aria-labelledby="tek-baslik">
         <strong id="tek-baslik"></strong><div id="tek-sayac" role="timer" hidden></div><p id="tek-bilgi"></p>
         <button class="dugme" type="button" id="tek-basla"></button><button class="baglanti" type="button" id="tek-dur" hidden>Sayacı durdur</button>
@@ -375,9 +394,10 @@ footer ul { padding-left: 1.2rem; display: grid; gap: .4rem; }
   <ul>
     <li>Mesajlar gönderildikten en geç 10 dakika sonra silinir. Masa kapanınca ekrandan hemen kalkar.</li>
     <li>Okulun, dersin, hedefin, rumuzun ve ipucun masa kapandıktan en geç 10 dakika sonra silinir.</li>
+    <li>“Biri gelince haber ver” dersen tarayıcının verdiği bildirim adresi, okulun, başka okul tercihin ve engellediklerinin kodları bildirim gidene kadar, en çok 24 saat tutulur. Sonra silinir.</li>
     <li>Biri seni şikâyet ederse o masada yazdıkların incelenmek üzere sunucu kaydına geçer. Başka hiçbir durumda yazdıkların kaydedilmez.</li>
-    <li>Telefonunda ya da bilgisayarında yalnızca masana dönmeni sağlayan rastgele bir anahtar, engellemenin kalıcı olmasını sağlayan rastgele bir cihaz kodu, engellediklerinin kodları ile tanıtımı ve ana ekrana ekleme önerisini gördüğün bilgisi, beklerken sayaç başlattıysan onun bitiş saati tutulur. Reklam ve izleme çerezi yoktur.</li>
-    <li>Her gün kaç kişinin siteyi açtığını, formu doldurmaya başladığını, masaya oturduğunu, 1 dakika beklediğini ve eşleştiğini, kaç masa kurulduğunu sayıyoruz. Yalnızca toplam sayılar tutulur; okul, kişi ya da yazdığın bir şey yer almaz.</li>
+    <li>Telefonunda ya da bilgisayarında yalnızca masana dönmeni sağlayan rastgele bir anahtar, engellemenin kalıcı olmasını sağlayan rastgele bir cihaz kodu, engellediklerinin kodları ile tanıtımı ve ana ekrana ekleme önerisini gördüğün bilgisi, beklerken sayaç başlattıysan onun bitiş saati, haber istediysen formu dolduran son bilgilerin tutulur. Reklam ve izleme çerezi yoktur.</li>
+    <li>Her gün kaç kişinin siteyi açtığını, formu doldurmaya başladığını, masaya oturduğunu, 1 dakika beklediğini, eşleştiğini ve haber istediğini, kaç masa kurulduğunu ve kaç bildirim gönderildiğini sayıyoruz. Yalnızca toplam sayılar tutulur; okul, kişi ya da yazdığın bir şey yer almaz.</li>
     <li>Site, Render şirketinin Almanya'daki sunucusunda çalışır. Render, IP adresin gibi bağlantı bilgilerini kendi kurallarına göre işleyebilir.</li>
   </ul>
   <p><a href="/gizlilik">Gizlilik politikasının tamamı ve iletişim</a></p></details>
@@ -425,6 +445,13 @@ footer ul { padding-left: 1.2rem; display: grid; gap: .4rem; }
   <ol id="ekle-adimlar"></ol>
   <p class="not" id="ekle-not"></p>
   <button class="dugme" type="button" id="ekle-kapat">Anladım</button>
+</dialog>
+<dialog id="takvim" class="kagit" aria-labelledby="takvim-baslik">
+  <h2 id="takvim-baslik" tabindex="-1" autofocus>Her akşam 21.00</h2>
+  <p>Herkes aynı anda otursun diye. Takvimin 30 akşam boyunca hatırlatır. İstediğin zaman takviminden silebilirsin.</p>
+  <div id="takvimler"><a class="dugme" id="takvim-google" target="_blank" rel="noopener">Google Takvim</a>
+  <a class="dugme" id="takvim-dosya" href="/masa-saati.ics">Apple Takvim ve diğerleri</a></div>
+  <button class="baglanti" type="button" id="takvim-kapat">Kapat</button>
 </dialog>
 <div id="baglanti-yok" role="alert" hidden>Bağlantı koptu. Yeniden deneniyor.</div>
 
@@ -517,6 +544,8 @@ for (const [ad, [etiket]] of Object.entries(SINYAL)) {
 // Telefon sekmeyi kapatabilir; orada anahtar kalıcı tutulur ki masaya dönülebilsin.
 // Bilgisayarda her sekme ayrı kişi olarak kalır.
 const telefon = matchMedia("(pointer: coarse)").matches;
+const iphone = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+const eklenmis = navigator.standalone || matchMedia("(display-mode: standalone)").matches;
 const depo = telefon ? localStorage : sessionStorage;
 // Engelin kalıcı olması için: bu tarayıcının rastgele kodu ve engellediklerinin kodları. Kim olduğunu söylemez.
 let cihaz = localStorage.getItem("cihaz");
@@ -548,6 +577,7 @@ async function iste(yol, veri = {}) {
   if (g.engel) engelEkle(g.engel);
   if (g.anahtar) depo.setItem("anahtar", anahtar = g.anahtar);
   if (no > cizilen) { cizilen = no; ciz(g); }   // geciken eski yanıtlar ekranı geri almasın
+  return g;
 }
 
 // Site güncellenince açık kalmış sayfa kendini yeniler; masadayken ya da form doluyken asla
@@ -559,7 +589,7 @@ function gerekirseYenile() {
   if (!eskidi || performance.now() < 60000) return;      // yeni açılmış sayfa üst üste yenilenmesin
   const f = $("form").elements;
   const bos = durum.durum === "disarida" && !f.okul.value && !f.ders.value && !f.hedef.value
-    && !$("form").contains(document.activeElement) && !$("rehber").open && !$("ekle").open;
+    && !$("form").contains(document.activeElement) && !$("rehber").open && !$("ekle").open && !$("takvim").open;
   if (bos || durum.durum === "bekliyor") location.reload();   // bekleyen kişi anahtarıyla sırasına döner
 }
 function surumSor() {      // yalnızca sekmeye geri dönülünce; sürekli sorup sunucuyu uyanık tutmaz
@@ -601,10 +631,11 @@ function ciz(g) {
   $("karsi").classList.toggle("dolu", canli);
   $("benim").classList.toggle("dolu", g.durum !== "disarida");
   yaz("kimlik", g.durum === "disarida" ? "" : `Rumuzun ${g.rumuz}`);
-  $("oneri").hidden = !(g.durum === "bekliyor" && !g.baska && g.bekledi >= 60);
+  $("oneri").hidden = !(g.durum === "bekliyor" && !g.baska && g.bekledi >= 15);
   if (g.durum === "bekliyor")
     yaz("bekleme-bilgi", (g.okulda ? `${g.okul}: şu an ${g.okulda} kişi eşleşmiş çalışıyor.` : `${g.okul}: şu an başka çalışan yok. İlk oturan sensin.`)
       + (g.baska ? " Kimse gelmezse başka okullara da bakıyoruz." : ""));
+  haberCiz(g);
   if (!canli) { onceki = null; $("pencere").close(); bildirimKapat(); }
   if (!masada) $("sikayet").close();
   if (canli) oturumCiz(g);
@@ -777,6 +808,72 @@ $("oneri-ac").onclick = () => { $("form").elements.baska.checked = true; eylem("
 $("tek-basla").onclick = () => { tekAyarla(Date.now() + durum.sure * 60000); tikla(); $("tek-dur").focus({ focusVisible: false }); };
 $("tek-dur").onclick = () => { tekAyarla(0); tikla(); $("tek-basla").focus({ focusVisible: false }); };
 
+// Masa saati: herkes aynı anda otursun diye. Türkiye yıl boyunca UTC+3.
+const MASA_SAATI = 21, DAKIKA = 60000;
+function masaSaati() {
+  const gecen = Math.floor(Date.now() / DAKIKA + 180) % 1440 - MASA_SAATI * 60;
+  if (gecen >= 0 && gecen < 30) return "Başladı. Şimdi masaya oturma zamanı.";
+  const kalan = (1440 - gecen) % 1440, s = Math.floor(kalan / 60), d = kalan % 60;
+  return `${[s && `${s} saat`, d && `${d} dakika`].filter(Boolean).join(" ")} kaldı.`;
+}
+function saatCiz() { const m = masaSaati(); document.querySelectorAll("[data-saat]").forEach(p => { if (p.textContent !== m) p.textContent = m; }); }
+saatCiz(); setInterval(saatCiz, 5000);
+document.querySelectorAll("[data-takvim]").forEach(b => b.onclick = () => {
+  const gun = 1440 * DAKIKA, saatte = Math.floor((Date.now() + 180 * DAKIKA) / gun) * gun + (MASA_SAATI - 3) * 60 * DAKIKA;
+  const bas = saatte > Date.now() ? saatte : saatte + gun, an = t => new Date(t).toISOString().replace(/[-:]|\.\d+/g, "");
+  $("takvim-google").href = "https://calendar.google.com/calendar/render?" + new URLSearchParams({ action: "TEMPLATE", text: "Karşı Sandalye masa saati",
+    dates: `${an(bas)}/${an(bas + 30 * DAKIKA)}`, recur: "RRULE:FREQ=DAILY;COUNT=30", details: `Masaya otur: ${location.origin}` });
+  if (iphone) $("takvimler").prepend($("takvim-dosya"));
+  $("takvim").showModal?.();
+});
+$("takvim-kapat").onclick = () => $("takvim").close();
+$("takvim").onclick = e => { if (e.target === $("takvim")) $("takvim").close(); };
+
+// Arkadaşını çağır: telefonda paylaşma penceresi açılır, yoksa bağlantı kopyalanır
+$("davet").onclick = async () => {
+  const text = "Kütüphanede karşımdaki sandalye boş. Aynı okulu seçip masaya otur, birlikte çalışalım:", url = location.origin + "/";
+  if (navigator.share) return navigator.share({ text, url }).catch(() => {});
+  try { await navigator.clipboard.writeText(`${text} ${url}`); yaz("davet", "Davet kopyalandı"); }
+  catch { yaz("davet", "Kopyalanamadı"); }
+  setTimeout(() => yaz("davet", "Arkadaşını çağır"), 3000);
+};
+
+// Biri gelince haber ver: bekleyen kişi giderse, uygun biri oturunca bu cihaza bir kez bildirim gelir
+const kural = window.trustedTypes?.createPolicy("bildirim", { createScriptURL: () => "/sw.js" });
+const bildirimVar = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+let haberNotu = "", haberSuruyor = false;
+function haberCiz(g) {
+  if (g.durum !== "bekliyor") { haberNotu = ""; return; }
+  const ekleGerek = iphone && !eklenmis;      // iPhone bildirime yalnızca ana ekrana eklenen sitede izin verir
+  $("haber-ac").hidden = !bildirimVar && !ekleGerek;
+  $("haber-ac").disabled = haberSuruyor;
+  yaz("haber-ac", haberSuruyor ? "Hazırlanıyor" : g.haberim ? "Bildirimi iptal et" : "Biri gelince haber ver");
+  const not = (g.haberim ? "Tamam. Gidebilirsin; biri oturunca bu cihaza bir kez bildirim gelir." : haberNotu)
+    || (g.haber ? `Haber bekleyen ${g.haber} kişiye seni bildirdik. Birkaç dakika bekle, gelebilirler.` : "");
+  $("haber-bilgi").hidden = !not; yaz("haber-bilgi", not);
+}
+async function haberIste() {
+  if (await Notification.requestPermission() !== "granted")
+    throw new Error("Bildirim izni kapalı. Tarayıcının ayarlarından bu siteye izin verip yeniden dene.");
+  await navigator.serviceWorker.register(kural ? kural.createScriptURL("") : "/sw.js");
+  const kayit = await navigator.serviceWorker.ready, { bildirim_anahtari: a } = await iste("haber");
+  await (await kayit.pushManager.getSubscription())?.unsubscribe();      // sunucu yeniden başladıysa eski anahtar geçmez
+  const abone = await kayit.pushManager.subscribe({ userVisibleOnly: true,
+    applicationServerKey: Uint8Array.from(atob(a.replace(/-/g, "+").replace(/_/g, "/")), h => h.charCodeAt(0)) });
+  await iste("haber", { adres: abone.endpoint });
+  const { okul, ders, hedef, sure, tarz, baska } = durum;      // bildirime dokununca form dolu gelsin
+  localStorage.setItem("haber", JSON.stringify({ an: Date.now(), okul, ders, hedef, sure, tarz, baska }));
+}
+$("haber-ac").onclick = async () => {
+  if (!bildirimVar) { yaz("ekle-not", "Sonra siteyi ana ekranından aç, masaya otur ve “Biri gelince haber ver”e yeniden dokun."); return $("ekle").showModal?.(); }
+  haberNotu = ""; haberSuruyor = true; haberCiz(durum);
+  try {
+    if (durum.haberim) { localStorage.removeItem("haber"); await iste("haber", { iptal: true }); }
+    else await Promise.race([haberIste(), new Promise((_, ret) => setTimeout(ret, 45000, new Error("Bildirim servisi yanıt vermedi. Biraz sonra yeniden dene.")))]);
+  } catch (h) { haberNotu = h instanceof DOMException ? "Bu tarayıcı bildirim göndermeye izin vermiyor." : h.message; }
+  haberSuruyor = false; haberCiz(durum);
+};
+
 const saat = sn => `${String(Math.floor(sn / 60)).padStart(2, "0")}:${String(sn % 60).padStart(2, "0")}`;
 function tikla() {
   if (durum?.durum === "bekliyor") {
@@ -878,8 +975,6 @@ $("rehber").onclick = e => { if (e.target === $("rehber")) $("rehber").close(); 
 $("rehber").onclose = () => localStorage.setItem("rehber", "1");
 
 // Telefonuna ekle: Android'de tarayıcının kendi penceresi açılır, iPhone'da adımlar anlatılır
-const iphone = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-const eklenmis = navigator.standalone || matchMedia("(display-mode: standalone)").matches;
 let kurulum = null;
 $("ekle-ac").hidden = eklenmis || !(iphone || telefon);
 // En az bir çalışma süresini tamamlayana, masa kapanınca bir kez önerilir
@@ -895,11 +990,11 @@ $("ekle-adimlar").replaceChildren(...(iphone
   ? ["Paylaş düğmesine dokun: içinden yukarı ok çıkan kare. Göremiyorsan önce ••• menüsünü aç.", "Listeyi aşağı kaydır, “Ana Ekrana Ekle”yi seç.", "Sağ üstteki “Ekle”ye dokun."]
   : ["Tarayıcının menüsünü aç: genellikle sağ üstteki üç nokta.", "“Ana ekrana ekle” ya da “Uygulamayı yükle”yi seç.", "Çıkan pencerede onayla."]
 ).map(m => Object.assign(document.createElement("li"), { textContent: m })));
-yaz("ekle-not", `Instagram ya da X gibi bir uygulamanın içindeysen önce sayfayı ${iphone ? "Safari'de" : "Chrome'da"} aç.`);
+const EKLE_NOTU = `Instagram ya da X gibi bir uygulamanın içindeysen önce sayfayı ${iphone ? "Safari'de" : "Chrome'da"} aç.`;
 $("kart-kapat").onclick = kartBitti;
 $("ekle-ac").onclick = $("kart-ekle").onclick = async () => {
   kartBitti();
-  if (!kurulum) return $("ekle").showModal?.();
+  if (!kurulum) { yaz("ekle-not", EKLE_NOTU); return $("ekle").showModal?.(); }
   const k = kurulum; kurulum = null;      // tarayıcı aynı pencereyi yalnızca bir kez açtırır
   await k.prompt();
 };
@@ -913,8 +1008,17 @@ if (!anahtar && performance.getEntriesByType("navigation")[0]?.type !== "reload"
 }
 
 ciz({ durum: "disarida" });
+// Bildirimle dönen kişinin formu dolu gelsin; onay kutusunu yine kendisi işaretler
+function haberleDoldur() {
+  const h = JSON.parse(localStorage.getItem("haber") || "null"), f = $("form").elements;
+  if (h && Date.now() - h.an > 1440 * DAKIKA) localStorage.removeItem("haber");
+  else if (h && durum.durum === "disarida" && !f.okul.value && !f.ders.value) {
+    f.okul.value = h.okul; f.ders.value = h.ders; f.hedef.value = h.hedef; f.dakika.value = h.sure; f.tarz.value = h.tarz; f.baska.checked = h.baska;
+  }
+}
+if (!anahtar) haberleDoldur();
 if (!anahtar && !localStorage.getItem("rehber")) rehberAc();
-if (anahtar) iste("durum").catch(() => {});
+if (anahtar) iste("durum").catch(() => {}).then(haberleDoldur);
 </script>
 </body>
 </html>

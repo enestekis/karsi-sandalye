@@ -115,6 +115,136 @@ class Sikayet(Temel):
         self.assertEqual((m["mesajlar"], s.kisiler), ([], {}))
 
 
+class Haber(Temel):
+    ADRES = "https://fcm.googleapis.com/fcm/send/abcdefghijklmnop"
+
+    def setUp(self):
+        super().setUp()
+        self.an = 1e9 - 1e9 % 86400 + 12 * 3600        # Türkiye'de 15.00
+        s.haberler.clear()
+        self.giden()
+
+    def giden(self):
+        l = []
+        while not s.haber_kuyrugu.empty():
+            l.append(s.haber_kuyrugu.get())
+        return l
+
+    def iste(self, cihaz, **ek):
+        """Haber ister ve gider."""
+        k = self.otur(cihaz, **ek)
+        s.haber({"adres": self.ADRES + cihaz[0]}, k)
+        s.kalk(k)
+        return k
+
+    def bekle(self, k, sn=s.HABER_BEKLE):
+        self.an += sn
+        return s.gorunum(k)
+
+    def test_ayni_okul_bir_kez(self):
+        self.iste(A)
+        b = self.otur(B)
+        self.assertEqual((s.gorunum(b)["haber"], self.giden()), (0, []))      # hemen vazgeçebilir
+        self.assertEqual((self.bekle(b)["haber"], self.giden()), (1, [self.ADRES + "a"]))
+        self.assertEqual((self.bekle(b)["haber"], self.giden(), s.haberler), (1, [], {}))
+        s.kalk(b)
+        self.bekle(self.otur(C))
+        self.assertEqual(self.giden(), [])
+
+    def test_baska_okul_iki_taraf_isterse(self):
+        self.iste(A, okul="Boğaziçi")
+        self.iste(B, okul="Boğaziçi", baska=True)
+        k = self.otur(C)
+        self.assertEqual(self.bekle(k)["haber"], 0)
+        s.baska_ac({}, k)
+        self.assertEqual((s.gorunum(k)["haber"], self.giden()), (1, [self.ADRES + "b"]))
+
+    def test_deneme_okulu_ayri(self):
+        self.iste(A, okul="Yayin Kontrol x", baska=True)
+        self.assertEqual(self.bekle(self.otur(B, baska=True))["haber"], 0)
+
+    def test_engellenene_gitmez(self):
+        a, b = self.otur(A), self.otur(B)
+        engel = s.ayril({"bildir": True}, a)["engel"]
+        s.kalk(b)
+        self.iste(A, engeller=[engel])
+        b = self.otur(B)
+        self.assertEqual(self.bekle(b)["haber"], 0)
+        s.kalk(b)
+        s.haberler.clear()
+        self.iste(B, iz=b"y")
+        self.assertEqual(self.bekle(self.otur(A, engeller=[engel]))["haber"], 0)
+
+    def test_masadakine_gece_ve_suresi_gecene_gitmez(self):
+        k = self.otur(A, okul="Boğaziçi")
+        s.haber({"adres": self.ADRES}, k)
+        s.haberler[k["kod"]]["okul_key"] = s.sade(s.OKUL_ADLARI["odtu"])
+        b = self.otur(B)
+        self.assertEqual(self.bekle(b)["haber"], 0)                          # A sayfada, kendisi bekliyor
+        s.kalk(k), s.kalk(b)
+        self.an += 12 * 3600                                                 # gece 03.00
+        self.assertEqual(self.bekle(self.otur(B))["haber"], 0)
+        self.assertEqual(len(s.haberler), 1)
+        self.an += 12 * 3600
+        s.supur()
+        self.assertEqual(s.haberler, {})
+
+    def test_istek_son_okulu_izler(self):
+        self.iste(A, okul="Boğaziçi")
+        s.kalk(self.otur(A))
+        k = self.otur(B, okul="Boğaziçi")
+        self.assertEqual(self.bekle(k)["haber"], 0)
+        s.kalk(k)
+        self.assertEqual(self.bekle(self.otur(B))["haber"], 1)
+
+    def test_iptal_ve_anahtar(self):
+        k = self.otur(A)
+        self.assertEqual(s.haber({}, k), {"bildirim_anahtari": s.webpush.ACIK})
+        s.haber({"adres": self.ADRES}, k)
+        self.assertTrue(s.gorunum(k)["haberim"])
+        s.haber({"iptal": True}, k)
+        self.assertFalse(s.gorunum(k)["haberim"])
+        s.kalk(k)
+        with self.assertRaises(s.Hata):
+            s.haber({"adres": self.ADRES}, k)
+
+    def test_yalniz_bildirim_servislerine_istek(self):
+        g = s.webpush.adres_gecerli
+        for iyi in (self.ADRES, "https://web.push.apple.com/QABCDEFGH", "https://wns2-am3p.notify.windows.com/w/?token=abc",
+                    "https://updates.push.services.mozilla.com/wpush/v2/x"):
+            self.assertTrue(g(iyi), iyi)
+        for kotu in (None, 5, "", "http://fcm.googleapis.com/fcm/send/abc", "https://fcm.googleapis.com:8080/fcm/send/abc",
+                     "https://fcm.googleapis.com@kotu.com/fcm/send", "https://kotu@fcm.googleapis.com/fcm/send", "https://kotu.com/push.apple.com/x",
+                     "https://kotupush.apple.com.kotu.com/x", "https://xpush.apple.com/abcdefgh", "https://localhost/abcdefghijkl",
+                     "https://169.254.169.254/latest/meta", "https://fcm.googleapis.com/a b", "https://fcm.googleapis.com/a\r\nX: y",
+                     "https://fcm.googleapis.com\\@kotu.com/abc", "https://[::1]/abcdefghijklm", "https://fcm.googleapis.com/" + "x" * 1024):
+            self.assertFalse(g(kotu), kotu)
+
+    def test_imza_resmi_ornek(self):                                         # RFC 6979 A.2.5, SHA-256, "sample"
+        w = s.webpush
+        d = 0xC9AFA9D845BA75166B5C215767B1D6934E50C3DB36E89B127B8A622B120F6721
+        self.assertEqual(w.carp(d, w.G), (0x60FED4BA255A9D31C961EB74C6356D68C049B8923B61FA6CE669622E60F29FB6,
+                                          0x7903FE1008B8BC99A41AE9E95628BC64F2F1B20C2D7E9F5177A3C294D4462299))
+        self.assertEqual(w.imzala(b"sample", d, 0xA6E3C57DD01ABE90086538398355DD4C3B17AA873382B0F24D6129493D8AAD60).hex().upper(),
+                         "EFD48B2AACB6A8FD1140DD9CD45E81D69D2C877B56AAF991C34D0EA84EAF3716"
+                         "F7CB1C942D657C41D436C7A1B6E29F65F3E900DBB9AFF4064DC4AB2F843ACDA8")
+
+
+class MasaSaati(Temel):
+    def test_takvim(self):
+        gun = 1e9 - 1e9 % 86400                                              # 9 Eylül 2001 00.00 UTC
+        for saat, bekle in ((17.9, "20010909"), (18, "20010910"), (21.5, "20010910")):
+            self.an = gun + saat * 3600
+            t = s.takvim().decode()
+            self.assertIn(f"\r\nDTSTART:{bekle}T180000Z\r\n", t)
+            self.assertTrue(all(len(x.encode()) <= 75 for x in t.split("\r\n")))
+
+    def test_sayfadaki_saat_ayni(self):
+        sayfa = s.SAYFA.read_text(encoding="utf-8")
+        self.assertIn(f"MASA_SAATI = {s.MASA_SAATI},", sayfa)
+        self.assertEqual(sayfa.count(f"her akşam {s.MASA_SAATI}.00"), 2)
+
+
 class Suzgec(Temel):
     def test_gunluk_sozler_gecer(self):
         okullar = [o["ad"] for o in json.loads(s.OKUL_DOSYASI.read_text(encoding="utf-8"))]

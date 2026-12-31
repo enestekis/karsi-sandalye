@@ -6,7 +6,8 @@
 
 Kullanıcıların yazdığı hiçbir şey diske yazılmaz. Sunucu kaydına kurulan masa sayısı ve günlük adım sayıları düşer;
 tek istisna şikâyettir: biri şikâyet ederse karşısındakinin o masada yazdıkları incelenmek üzere kayda geçer (sikayet_yaz).
-Bellektekiler işi bitince en geç 10 dakikada silinir: mesajlar yazıldıktan, masa kapandıktan, bekleyen kişi görünmez olduktan 10 dakika sonra.
+Bir istisna: "Biri gelince haber ver" diyenin bildirim adresi ve okulu, bildirim gidene kadar, en çok 24 saat bellekte durur.
+Kalanlar işi bitince en geç 10 dakikada silinir: mesajlar yazıldıktan, masa kapandıktan, bekleyen kişi görünmez olduktan 10 dakika sonra.
 
 Ortam değişkenleri (hepsi isteğe bağlı):
   ILETISIM_EPOSTA    gizlilik sayfasında gösterilen iletişim adresi
@@ -22,6 +23,7 @@ import html
 import ipaddress
 import json
 import os
+import queue
 import random
 import re
 import secrets
@@ -35,15 +37,22 @@ from functools import lru_cache
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+import webpush
 from suzgec import kotu_soz_var
 
 SAYFA = Path(__file__).with_name("index.html")
 OKUL_DOSYASI = Path(__file__).with_name("universiteler.json")
 GIZLILIK = Path(__file__).with_name("gizlilik.html")
+BILDIRIM_KODU = Path(__file__).with_name("sw.js")
 SURELER = (25, 50, 90)
 MOLA_DK = 10
 BEKLEYEN_ZAMAN_ASIMI = 90   # arka plandaki sekmeler dakikada bir sorabiliyor
 OKUL_ONCELIGI = 15          # saniye; başka okula geçmeden önce kendi okulundan birini bekle
+MASA_SAATI = 21             # her akşam herkesin aynı anda oturması önerilen saat; index.html'de de yazar
+HABER_BEKLE = 10            # saniye; hemen vazgeçen kişi için kimseye bildirim gitmesin
+HABER_OMRU = 86400          # saniye; kullanılmayan bildirim isteği en geç bu kadar sonra silinir
+HABER_GECE = range(2, 8)    # bu saatlerde bildirim gönderilmez
+EN_COK_HABER = 2000
 SILME_SURESI = 600          # işi biten her veri en geç bu kadar sonra silinir
 SUPURME_ARASI = 15
 ADIM_ARASI = 300            # saniye; adım sayıları kayda en sık bu kadar arayla yazılır
@@ -269,7 +278,8 @@ def masayi_say(okul_key):
 
 # İnsanların nerede vazgeçtiğini gösteren günlük sayılar: siteyi açan, formu doldurmaya başlayan,
 # masaya oturan, 1 dakika bekleyen, eşleşen. Kimin olduğu tutulmaz, yalnızca toplam artar.
-ADIMLAR = ("acan", "baslayan", "oturan", "bekleyen", "eslesen")
+# Son ikisi: "biri gelince haber ver" diyen kişi ve gönderilen bildirim sayısı.
+ADIMLAR = ("acan", "baslayan", "oturan", "bekleyen", "eslesen", "haber_isteyen", "haber_giden")
 SAYFA_ADIMLARI = ADIMLAR[:2]           # bunları sayfa bildirir, kalanını sunucu kendisi bilir
 adimlar = {"gun": None, "yazildi": 0.0, "degisti": False, **dict.fromkeys(ADIMLAR, 0)}
 
@@ -308,7 +318,7 @@ def rumuz_uret(haric=None):
 def kalk(k):
     if k["masa"]:
         kapat(k["masa"], "ayrildi")
-    for alan in ("okul", "okul_key", "ders", "ders_key", "hedef", "dakika", "tarz", "baska", "rumuz", "son_mesaj"):
+    for alan in ("okul", "okul_key", "ders", "ders_key", "hedef", "dakika", "tarz", "baska", "rumuz", "son_mesaj", "haber"):
         k.pop(alan, None)
     k.update(durum="disarida", masa=None)
 
@@ -329,6 +339,9 @@ def supur():
                 m["ipuclari"].clear()
             k["masa"] = None
             del kisiler[anahtar]
+    for kod, h in list(haberler.items()):
+        if simdi - h["an"] >= HABER_OMRU:
+            del haberler[kod]
     for tablo, sure in ((kovalar, 120), (kisi_kovalari, 120), (yeni_kovalari, SILME_SURESI),
                         (dosya_kovalari, SILME_SURESI), (api_kovalari, SILME_SURESI)):
         for ad, (_, an) in list(tablo.items()):
@@ -420,6 +433,8 @@ def otur(veri, k, iz=b""):
              hedef=hedef, dakika=veri["dakika"], tarz=veri["tarz"], baska=veri.get("baska") is True,
              rumuz=rumuz_uret(), durum="bekliyor", bekleme=time.time(), gorulme=time.time())
     kisi_adimi(k, "oturan")
+    if k["kod"] in haberler:              # bildirim isteği son oturulan okulu izlesin
+        haberler[k["kod"]].update(okul_key=k["okul_key"], baska=k["baska"], engelli=k["engelli"])
     eslestir(k)
     return dict(gorunum(k), anahtar=k["anahtar"])
 
@@ -575,8 +590,80 @@ def ayril(veri, k):
 
 def baska_ac(veri, k):
     """Beklerken başka okullara da açılır; bekleme süresi korunur, sırası kaybolmaz."""
-    if k["durum"] == "bekliyor":
+    if k["durum"] == "bekliyor" and not k["baska"]:
         k["baska"] = True
+        if k["kod"] in haberler:
+            haberler[k["kod"]]["baska"] = True
+        if "haber" in k:                  # başka okullardan haber bekleyenler de öğrensin
+            k["haber"] += haber_sal(k)
+
+
+# ---- biri gelince haber ver ----
+haberler = {}                   # cihaz kodu -> bildirim adresi ve kimler gelince haber verileceği
+haber_kuyrugu = queue.SimpleQueue()
+
+
+def haber(veri, k):
+    """Bekleyen kişi giderse, uygun biri oturunca cihazına bir kez bildirim gelir."""
+    if veri.get("iptal") is True:
+        haberler.pop(k["kod"], None)
+    elif veri.get("adres") is None:
+        return {"bildirim_anahtari": webpush.ACIK}
+    elif k["durum"] != "bekliyor":
+        raise Hata("Bildirim istemek için önce masaya otur.")
+    elif not webpush.adres_gecerli(veri["adres"]):
+        raise Hata("Bu tarayıcıya bildirim gönderilemiyor.")
+    elif len(haberler) >= EN_COK_HABER and k["kod"] not in haberler:
+        raise Hata("Şu an çok fazla bildirim isteği var. Daha sonra yeniden dene.")
+    else:
+        haberler[k["kod"]] = {"adres": veri["adres"], "okul_key": k["okul_key"], "baska": k["baska"],
+                              "engelli": k["engelli"], "an": time.time()}
+        kisi_adimi(k, "haber_isteyen")
+
+
+def haber_sal(k):
+    """k bekliyor: haber isteyenlerden onunla eşleşebilecek olanlara bildirim gönderir, sayısını döndürür."""
+    if time.gmtime(time.time() + 3 * 3600).tm_hour in HABER_GECE:
+        return 0
+    masada = {x["kod"] for x in kisiler.values() if x["durum"] == "bekliyor" and aktif_mi(x)
+              or x["masa"] and x["masa"]["evre"] in ("calisma", "mola")}
+    sayi = 0
+    for kod, h in list(haberler.items()):
+        if (kod not in masada and deneme_mi(h["okul_key"]) == deneme_mi(k["okul_key"])
+                and (h["okul_key"] == k["okul_key"] or h["baska"] and k["baska"])
+                and kod not in k["engelli"] and k["kod"] not in h["engelli"]):
+            del haberler[kod]             # bir kez gönderilir
+            haber_kuyrugu.put(h["adres"])
+            sayi += 1
+            if not deneme_mi(k["okul_key"]):
+                adim_say("haber_giden")
+    return sayi
+
+
+def haber_gonderici():
+    while True:
+        adres = haber_kuyrugu.get()
+        try:
+            kod = webpush.gonder(adres, SILME_SURESI)
+            hata = None if kod in (200, 201, 202, 204, 404, 410) else kod     # 404 ve 410: kişi izni kapatmış
+        except Exception as h:
+            hata = type(h).__name__
+        if hata:
+            print("HABER-GONDERILEMEDI", hata, flush=True)      # adres yazılmaz
+
+
+def takvim():
+    """Masa saatini 30 akşam hatırlatan takvim dosyası. Türkiye yıl boyunca UTC+3 olduğu için saat UTC yazılır."""
+    simdi = time.time()
+    tr = time.gmtime(simdi + 3 * 3600)
+    gun = time.strftime("%Y%m%d", time.gmtime(simdi + 3 * 3600 + (86400 if tr.tm_hour >= MASA_SAATI else 0)))
+    return "\r\n".join([
+        "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Karsi Sandalye//TR", "BEGIN:VEVENT",
+        "UID:masa-saati@karsi-sandalye.onrender.com", "DTSTAMP:" + time.strftime("%Y%m%dT%H%M%SZ", time.gmtime(simdi)),
+        f"DTSTART:{gun}T{MASA_SAATI - 3:02}0000Z", "DURATION:PT30M", "RRULE:FREQ=DAILY;COUNT=30",
+        "SUMMARY:Karşı Sandalye masa saati", "DESCRIPTION:Masaya otur: " + webpush.SITE, "URL:" + webpush.SITE,
+        "BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:Masa saati yaklaşıyor", "TRIGGER:-PT10M", "END:VALARM",
+        "END:VEVENT", "END:VCALENDAR", ""]).encode()
 
 
 def gorunum(k):
@@ -591,6 +678,9 @@ def gorunum(k):
         g["bekledi"] = int(time.time() - k["bekleme"])
         if g["bekledi"] >= 60:
             kisi_adimi(k, "bekleyen")
+        if g["bekledi"] >= HABER_BEKLE and "haber" not in k:
+            k["haber"] = haber_sal(k)
+        g.update(haber=k.get("haber", 0), haberim=k["kod"] in haberler)
         g["okulda"] = sum(1 for x in kisiler.values() if x is not k and x["durum"] == "masada"
                           and x["okul_key"] == k["okul_key"] and x["masa"]["evre"] in ("calisma", "mola"))
     if m:
@@ -615,7 +705,7 @@ def gorunum(k):
     return g
 
 
-EYLEMLER = {"/api/sinyal": sinyal, "/api/oy": oy, "/api/mesaj": mesaj, "/api/ipucu": ipucu, "/api/ayril": ayril, "/api/baska": baska_ac,
+EYLEMLER = {"/api/sinyal": sinyal, "/api/oy": oy, "/api/mesaj": mesaj, "/api/ipucu": ipucu, "/api/ayril": ayril, "/api/baska": baska_ac, "/api/haber": haber,
             "/api/durum": lambda veri, k: None}
 
 
@@ -651,12 +741,14 @@ def oku(dosya, _degisme):
             ham.split(f"<{e}>".encode(), 1)[1].split(f"</{e}>".encode(), 1)[0]).digest()).decode() + "'"
             for e in ("script", "style")}
         csp = (f"default-src 'none'; script-src {ozet['script']}; style-src 'self' {ozet['style']}; font-src 'self'; "
-               "img-src 'self' data:; manifest-src 'self'; require-trusted-types-for 'script'; trusted-types 'none'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'")
+               "img-src 'self' data:; manifest-src 'self'; worker-src 'self'; require-trusted-types-for 'script'; trusted-types bildirim; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'")
         onbellek = "no-store"
     elif dosya == OKUL_DOSYASI:
         onbellek = "public, max-age=86400"
+    elif dosya == BILDIRIM_KODU:
+        csp, onbellek = "default-src 'none'; img-src 'self'", "no-cache"
     tur = {".html": "text/html; charset=utf-8", ".json": "application/json; charset=utf-8",
-           ".css": "text/css; charset=utf-8", ".woff2": "font/woff2", ".png": "image/png",
+           ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".woff2": "font/woff2", ".png": "image/png",
            ".webmanifest": "application/manifest+json; charset=utf-8"}[dosya.suffix]
     return ham, None if dosya.suffix in (".woff2", ".png") else gzip.compress(ham), tur, csp, onbellek
 
@@ -756,14 +848,18 @@ class Isleyici(BaseHTTPRequestHandler):
     def do_GET(self):
         self.close_connection = True
         yol = self.path.split("?")[0]
-        dosya = {"/": SAYFA, "/universiteler.json": OKUL_DOSYASI, "/gizlilik": GIZLILIK}.get(yol) or EK_DOSYALAR.get(yol)
+        dosya = {"/": SAYFA, "/universiteler.json": OKUL_DOSYASI, "/gizlilik": GIZLILIK, "/sw.js": BILDIRIM_KODU}.get(yol) or EK_DOSYALAR.get(yol)
         ham, sikisik, tur, csp, onbellek = oku(dosya, dosya.stat().st_mtime) if dosya else (b"", b"", "", "", "")
+        if yol == "/masa-saati.ics":
+            ham = takvim()
         # Aynı kütüphaneden gelen onlarca kişiye yeter, sürekli indirene yetmez
         with kilit:
             if not izin(dosya_kovalari, self.ziyaretci(), DOSYA_HIZI, DOSYA_HIZI * SILME_SURESI, len(sikisik or ham) + YANIT_EKI):
                 return
         if yol == "/surum":
             self.js(200, {})                # sürüm başlıkta
+        elif yol == "/masa-saati.ics":
+            self.yanit(200, ham, "text/calendar; charset=utf-8")
         elif dosya:
             self.yanit(200, ham, tur, csp, onbellek, sikisik)
         else:
@@ -838,6 +934,7 @@ if __name__ == "__main__":
     a = p.parse_args()
     hiz = max(1.0, a.hiz)
     threading.Thread(target=surekli_supur, daemon=True).start()
+    threading.Thread(target=haber_gonderici, daemon=True).start()
     sunucu = Sunucu(("0.0.0.0" if a.ag or "PORT" in os.environ else "127.0.0.1", a.port), Isleyici)
     if not os.environ.get("ILETISIM_EPOSTA"):
         print("UYARI: ILETISIM_EPOSTA ayarlanmamis, gizlilik sayfasinda iletisim adresi yok", flush=True)
