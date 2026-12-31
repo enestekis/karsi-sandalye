@@ -48,7 +48,7 @@ SURELER = (25, 50, 90)
 MOLA_DK = 10
 BEKLEYEN_ZAMAN_ASIMI = 90   # arka plandaki sekmeler dakikada bir sorabiliyor
 OKUL_ONCELIGI = 15          # saniye; başka okula geçmeden önce kendi okulundan birini bekle
-MASA_SAATI = 21             # her akşam herkesin aynı anda oturması önerilen saat; index.html'de de yazar
+MASA_SAATI = 23             # en yoğun aralığın başı, takvim bunu hatırlatır; index.html'de de yazar
 HABER_BEKLE = 10            # saniye; hemen vazgeçen kişi için kimseye bildirim gitmesin
 HABER_OMRU = 86400          # saniye; kullanılmayan bildirim isteği en geç bu kadar sonra silinir
 HABER_GECE = range(2, 8)    # bu saatlerde bildirim gönderilmez
@@ -653,7 +653,7 @@ def haber_gonderici():
 
 
 def takvim():
-    """Masa saatini 30 akşam hatırlatan takvim dosyası. Türkiye yıl boyunca UTC+3 olduğu için saat UTC yazılır."""
+    """Masa saatini 30 gece hatırlatan takvim dosyası. Türkiye yıl boyunca UTC+3 olduğu için saat UTC yazılır."""
     simdi = time.time()
     tr = time.gmtime(simdi + 3 * 3600)
     gun = time.strftime("%Y%m%d", time.gmtime(simdi + 3 * 3600 + (86400 if tr.tm_hour >= MASA_SAATI else 0)))

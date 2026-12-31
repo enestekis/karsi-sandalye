@@ -288,7 +288,7 @@ footer ul { padding-left: 1.2rem; display: grid; gap: .4rem; }
         <p>Çalışırken mesajlaşma yok. Sohbet molada, o da ikiniz isterseniz.</p>
         <div class="tanitim-alt"><button class="dugme cizgili" type="button" id="ekle-ac" hidden>Telefonuna ekle</button>
           <button class="baglanti" type="button" id="rehber-ac">Nasıl çalışıyor?</button></div>
-        <div class="masa-saati"><strong>En yoğun saat: her akşam 21.00</strong><p data-saat></p><button class="baglanti" type="button" data-takvim>Takvime ekle</button></div>
+        <div class="masa-saati"><strong>En yoğun aralık: 23.00–01.30</strong><p data-saat></p><button class="baglanti" type="button" data-takvim>Takvime ekle</button></div>
       </div>
       <form class="kagit" id="form">
         <div class="alan" id="okul-alani">
@@ -332,7 +332,7 @@ footer ul { padding-left: 1.2rem; display: grid; gap: .4rem; }
         <button class="dugme cizgili" type="button" id="davet">Arkadaşını çağır</button>
       </div>
       <p id="haber-bilgi" aria-live="polite" hidden></p>
-      <div class="masa-saati"><strong>En yoğun saat: her akşam 21.00</strong><p data-saat></p><button class="baglanti" type="button" data-takvim>Takvime ekle</button></div>
+      <div class="masa-saati"><strong>En yoğun aralık: 23.00–01.30</strong><p data-saat></p><button class="baglanti" type="button" data-takvim>Takvime ekle</button></div>
       <div id="tek" role="group" aria-labelledby="tek-baslik">
         <strong id="tek-baslik"></strong><div id="tek-sayac" role="timer" hidden></div><p id="tek-bilgi"></p>
         <button class="dugme" type="button" id="tek-basla"></button><button class="baglanti" type="button" id="tek-dur" hidden>Sayacı durdur</button>
@@ -447,8 +447,8 @@ footer ul { padding-left: 1.2rem; display: grid; gap: .4rem; }
   <button class="dugme" type="button" id="ekle-kapat">Anladım</button>
 </dialog>
 <dialog id="takvim" class="kagit" aria-labelledby="takvim-baslik">
-  <h2 id="takvim-baslik" tabindex="-1" autofocus>Her akşam 21.00</h2>
-  <p>Herkes aynı anda otursun diye. Takvimin 30 akşam boyunca hatırlatır. İstediğin zaman takviminden silebilirsin.</p>
+  <h2 id="takvim-baslik" tabindex="-1" autofocus>Her gece 23.00</h2>
+  <p>Herkes aynı anda otursun diye. Takvimin 30 gece boyunca hatırlatır. İstediğin zaman takviminden silebilirsin.</p>
   <div id="takvimler"><a class="dugme" id="takvim-google" target="_blank" rel="noopener">Google Takvim</a>
   <a class="dugme" id="takvim-dosya" href="/masa-saati.ics">Apple Takvim ve diğerleri</a></div>
   <button class="baglanti" type="button" id="takvim-kapat">Kapat</button>
@@ -808,12 +808,12 @@ $("oneri-ac").onclick = () => { $("form").elements.baska.checked = true; eylem("
 $("tek-basla").onclick = () => { tekAyarla(Date.now() + durum.sure * 60000); tikla(); $("tek-dur").focus({ focusVisible: false }); };
 $("tek-dur").onclick = () => { tekAyarla(0); tikla(); $("tek-basla").focus({ focusVisible: false }); };
 
-// Masa saati: herkes aynı anda otursun diye. Türkiye yıl boyunca UTC+3.
-const MASA_SAATI = 21, DAKIKA = 60000;
+// En yoğun aralık: herkes aynı anda otursun diye. Türkiye yıl boyunca UTC+3.
+const MASA_SAATI = 23, YOGUN_SURE = 150, DAKIKA = 60000;
 function masaSaati() {
-  const gecen = Math.floor(Date.now() / DAKIKA + 180) % 1440 - MASA_SAATI * 60;
-  if (gecen >= 0 && gecen < 30) return "Başladı. Şimdi masaya oturma zamanı.";
-  const kalan = (1440 - gecen) % 1440, s = Math.floor(kalan / 60), d = kalan % 60;
+  const gecen = (Math.floor(Date.now() / DAKIKA) + 180 + 1440 - MASA_SAATI * 60) % 1440;      // gece yarısını aşar
+  if (gecen < YOGUN_SURE) return "Şimdi masaya oturma zamanı.";
+  const kalan = 1440 - gecen, s = Math.floor(kalan / 60), d = kalan % 60;
   return `${[s && `${s} saat`, d && `${d} dakika`].filter(Boolean).join(" ")} kaldı.`;
 }
 function saatCiz() { const m = masaSaati(); document.querySelectorAll("[data-saat]").forEach(p => { if (p.textContent !== m) p.textContent = m; }); }
