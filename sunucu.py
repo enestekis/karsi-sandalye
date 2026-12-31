@@ -52,7 +52,7 @@ MASA_SAATI = 21             # en yoğun aralığın başı, takvim bunu hatırla
 HABER_BEKLE = 10            # saniye; hemen vazgeçen kişi için kimseye bildirim gitmesin
 HABER_OMRU = 86400          # saniye; kullanılmayan bildirim isteği en geç bu kadar sonra silinir
 HABER_GECE = range(2, 8)    # bu saatlerde bildirim gönderilmez
-EN_COK_HABER = 2000
+EN_COK_HABER = 5000         # tek adres günde en çok 4350 istek bırakabilir, liste dolmaz
 SILME_SURESI = 600          # işi biten her veri en geç bu kadar sonra silinir
 SUPURME_ARASI = 15
 ADIM_ARASI = 300            # saniye; adım sayıları kayda en sık bu kadar arayla yazılır
@@ -343,7 +343,7 @@ def supur():
     for kod, h in list(haberler.items()):
         if simdi - h["an"] >= HABER_OMRU:
             del haberler[kod]
-    for tablo, sure in ((kovalar, 120), (kisi_kovalari, 120), (yeni_kovalari, SILME_SURESI),
+    for tablo, sure in ((kovalar, 120), (kisi_kovalari, 120), (yeni_kovalari, SILME_SURESI), (haber_kovalari, SILME_SURESI),
                         (dosya_kovalari, SILME_SURESI), (api_kovalari, SILME_SURESI)):
         for ad, (_, an) in list(tablo.items()):
             if simdi - an >= sure:
@@ -389,6 +389,7 @@ AYLIK_KOTA = float(os.environ.get("AYLIK_KOTA_GB", 4)) * 1e9
 KOTA_BIRIKIM = AYLIK_KOTA / 10
 YANIT_EKI = 900                        # başlıklar ve bağlantı için yanıt başına pay
 kota = {"site": (AYLIK_KOTA / 40, time.time())}     # yeniden başlayınca küçük bir payla başla
+haber_kovalari = {}                    # bir adresin bildirim istekleri
 dosya_kovalari = {}                    # bir adresin sayfa ve yazı tipi indirmeleri
 api_kovalari = {}                      # bir adresin diğer yanıtları; reddedilen istekler de buradan düşer
 # Birikimler 10 dakikada dolar: kayıt o sürede silindiği için bekleyip baştan başlamak kazandırmaz
@@ -926,6 +927,9 @@ class Isleyici(BaseHTTPRequestHandler):
             if not (izin(kisi_kovalari, ("otur", k["id"]), 1 / 15, 6) if k else izin(yeni_kovalari, ip, .15, 90)):
                 return cok_hizli
             return 200, otur(veri, k, self.ozet(ip.hex() + self.headers.get("User-Agent", "")))
+        # Tek adres bildirim listesini doldurup başkalarının yerini kapmasın
+        if self.path == "/api/haber" and veri.get("adres") is not None and not izin(haber_kovalari, ip, 1 / 20, 30):
+            return cok_hizli
         ek = EYLEMLER[self.path](veri, k)
         return 200, gorunum(k) | (ek or {})
 

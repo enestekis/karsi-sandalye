@@ -77,6 +77,8 @@ def jeton(servis):
         govde = ".".join(b64(json.dumps(x, separators=(",", ":")).encode()) for x in (
             {"typ": "JWT", "alg": "ES256"}, {"aud": f"https://{servis}", "exp": int(an) + JETON_OMRU, "sub": SITE}))
         j = govde + "." + b64(imzala(govde.encode(), GIZLI))
+        if len(jetonlar) > 50:            # uydurma alt adreslerle büyümesin
+            jetonlar.clear()
         jetonlar[servis] = j, an
     return j
 

@@ -9,7 +9,7 @@ services:
     healthCheckPath: /surum
     envVars:
       - key: PYTHON_VERSION
-        value: 3.14.10
+        value: 3.14.11
       # Değerleri Render panelinden girilir, herkese açık depoya yazılmaz
       - key: ILETISIM_EPOSTA
         sync: false

@@ -228,6 +228,20 @@ class Haber(Temel):
                      "https://fcm.googleapis.com\\@kotu.com/abc", "https://[::1]/abcdefghijklm", "https://fcm.googleapis.com/" + "x" * 1024):
             self.assertFalse(g(kotu), kotu)
 
+    def test_tek_adres_listeyi_dolduramaz(self):
+        sayi = 0
+        for _ in range(24 * 4):                                              # 24 saat, 15 dakikada bir 100 istek
+            s.supur()
+            sayi += sum(s.izin(s.haber_kovalari, b"ip", 1 / 20, 30) for _ in range(100))
+            self.an += 900
+        self.assertLess(sayi, s.EN_COK_HABER)
+        self.assertTrue(s.izin(s.haber_kovalari, b"baska ip", 1 / 20, 30))
+
+    def test_jeton_bellegi_sinirli(self):
+        for i in range(120):
+            s.webpush.jeton(f"x{i}.push.apple.com")
+        self.assertLessEqual(len(s.webpush.jetonlar), 51)
+
     def test_imza_resmi_ornek(self):                                         # RFC 6979 A.2.5, SHA-256, "sample"
         w = s.webpush
         d = 0xC9AFA9D845BA75166B5C215767B1D6934E50C3DB36E89B127B8A622B120F6721
