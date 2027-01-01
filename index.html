@@ -154,12 +154,13 @@ dialog::backdrop { background: #14173ad9; }
 .yer.dolu .isik { transform: none; transition: transform .5s .95s cubic-bezier(.2,.8,.3,1); }
 .yer.dolu .can { opacity: 1; transform: none; transition-delay: .3s; }
 .yer.dolu .kitap, .yer.dolu .esya { opacity: 1; transform: none; transition: opacity .35s 1.35s, transform .35s 1.35s cubic-bezier(.2,.8,.3,1.2); }
+.yer.hazir .oturak, .yer.hazir .ampul { animation: none; }
 .hemen, .hemen * { transition: none !important; animation: none !important; }
 .hayvan { stroke: #1a1d45; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
 @keyframes cek { 50% { transform: translateY(15px); } }
 @keyframes kirp { 0%, 61%, 71%, 79%, 87%, 94% { fill: #3a4190; } 62%, 70%, 80%, 86%, 95% { fill: var(--isik); } }
-#ortak { display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 0 .75rem; }
-#ortak-sayac { font: 700 clamp(2.6rem, 12vw, 3.4rem)/1 var(--baslik); font-variant-numeric: tabular-nums lining-nums; }
+#tek { display: grid; justify-items: center; gap: .3rem; }
+#tek-sayac { font: 700 clamp(2.6rem, 12vw, 3.4rem)/1 var(--baslik); font-variant-numeric: tabular-nums lining-nums; }
 
 /* Oturum */
 #oturum { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 1.5rem; }
@@ -358,7 +359,7 @@ footer ul { padding-left: 1.2rem; display: grid; gap: .4rem; }
       <h2 id="salon-baslik"></h2>
       <p id="salon-bilgi"></p>
       <svg id="salon" role="img"><g id="salon-ic"></g><text id="salon-sen"></text></svg>
-      <div id="ortak"><span id="ortak-ad"></span><strong id="ortak-sayac" role="timer"></strong><span id="ortak-sonra"></span></div>
+      <div id="tek"><strong id="tek-sayac" role="timer"></strong><span id="tek-bilgi"></span><button class="dugme cizgili" type="button" id="tek-basla" hidden>Yeniden başlat</button></div>
       <p id="bekleme-bilgi"></p>
       <p id="bekleme-not" aria-live="polite"></p>
       <div id="oneri" role="group" aria-labelledby="oneri-baslik" hidden>
@@ -431,7 +432,7 @@ footer ul { padding-left: 1.2rem; display: grid; gap: .4rem; }
     <li>Okulun, dersin, hedefin, rumuzun ve ipucun masa kapandıktan en geç 10 dakika sonra silinir.</li>
     <li>“Biri gelince haber ver” dersen tarayıcının verdiği bildirim adresi, okulun, başka okul tercihin ve engellediklerinin kodları bildirim gidene kadar, en çok 24 saat tutulur. Sonra silinir.</li>
     <li>Biri seni şikâyet ederse o masada yazdıkların incelenmek üzere sunucu kaydına geçer. Başka hiçbir durumda yazdıkların kaydedilmez.</li>
-    <li>Telefonunda ya da bilgisayarında yalnızca masana dönmeni sağlayan rastgele bir anahtar, engellemenin kalıcı olmasını sağlayan rastgele bir cihaz kodu, engellediklerinin kodları ile tanıtımı ve ana ekrana ekleme önerisini gördüğün bilgisi, haber istediysen formu dolduran son bilgilerin tutulur. iPhone'da haber için ana ekrana eklersen masanın anahtarı ve bu bilgiler simgenin adresinde de durur, sunucuya gitmez. Reklam ve izleme çerezi yoktur.</li>
+    <li>Telefonunda ya da bilgisayarında yalnızca masana dönmeni sağlayan rastgele bir anahtar, engellemenin kalıcı olmasını sağlayan rastgele bir cihaz kodu, engellediklerinin kodları ile tanıtımı ve ana ekrana ekleme önerisini gördüğün bilgisi, beklerken işleyen sayacının bitiş saati, haber istediysen formu dolduran son bilgilerin tutulur. iPhone'da haber için ana ekrana eklersen masanın anahtarı ve bu bilgiler simgenin adresinde de durur, sunucuya gitmez. Reklam ve izleme çerezi yoktur.</li>
     <li>Her gün kaç kişinin siteyi açtığını, formu doldurmaya başladığını, masaya oturduğunu, 1 dakika beklediğini, eşleştiğini ve haber istediğini, kaç masa kurulduğunu ve kaç bildirim gönderildiğini sayıyoruz. Yalnızca toplam sayılar tutulur; okul, kişi ya da yazdığın bir şey yer almaz.</li>
     <li>Site, Render şirketinin Almanya'daki sunucusunda çalışır. Render, IP adresin gibi bağlantı bilgilerini kendi kurallarına göre işleyebilir.</li>
   </ul>
@@ -731,6 +732,9 @@ function ciz(g) {
     $("son-bulusma").hidden = !g.tanisma;
     if (g.tanisma) yaz("son-bulusma", bulusmaMetni(g));
   }
+  if (g.durum === "bekliyor" && !tekBitis) tekAyarla(Date.now() + g.sure * 60000 - g.bekledi * 1000);
+  // Açılıştaki geçici "dışarıda" hâli sayacı silmesin; sunucudan gelen ya da anahtarsız olan silsin
+  if (tekBitis && (g.durum === "masada" || g.durum === "disarida" && (!anahtar || "rumuz" in g))) tekAyarla(0);
   if (g.durum !== "disarida") calisti = masada && g.tur > 0;
   kartCiz();
   tikla();
@@ -932,7 +936,7 @@ function oturt(y, [kim, sifat, hayvan], gecikme) {
   y.esya.replaceChildren(...sifat === 4 || sifat === 5 ? [parca("e" + sifat)] : []);
   clearTimeout(y.saat); y.saat = setTimeout(() => y.e.classList.add("dolu"), gecikme);
 }
-function kaldir(y) { y.kim = null; clearTimeout(y.saat); y.e.classList.remove("dolu"); }
+function kaldir(y) { y.kim = null; clearTimeout(y.saat); y.e.classList.remove("dolu", "hazir"); }
 function boyutla() {
   const en = $("salon").clientWidth, [c, r] = DUZENLER[duzen], sol = -(c >> 1);
   if (!en) return;
@@ -990,23 +994,28 @@ function salonCiz(g) {
     if (bos) oturt(bos, y, ilk ? 0 : (genisle ? 600 : 0) + Math.min(sira++, 12) * 220);
   }
   if (ilk) {
-    for (const y of yerler.slice(1)) if (y?.kim) { clearTimeout(y.saat); y.e.classList.add("dolu"); }      // benden önce gelenler hazır dursun
+    for (const y of yerler.slice(1)) if (y?.kim) { clearTimeout(y.saat); y.e.classList.add("dolu", "hazir"); }      // benden önce gelenler hazır dursun
     boyutla(); $("salon-ic").getBoundingClientRect(); $("salon").classList.remove("hemen");
   }
   if (sigan >= duzen) { clearTimeout(daralma); daralma = 0; } else daralma ||= setTimeout(toparla, 20000);
 }
 new ResizeObserver(() => { if (yerler.length) boyutla(); }).observe($("bekleme"));
 
-// Ortak tur: saate bağlı olduğu için herkeste aynı anda işler. Her yarım saatin ilk 25 dakikası çalışma, son 5'i mola.
-let ortakEvre = null;
-function ortakCiz() {
-  const an = Date.now(), gecen = an % 1800000, mola = gecen >= 1500000, son = an - gecen + (mola ? 1800000 : 1500000), t = saat(Math.ceil((son - an) / 1000));
-  if (ortakEvre !== null && ortakEvre !== mola) navigator.vibrate?.(150);
-  ortakEvre = mola;
-  yaz("ortak-ad", mola ? "Ortak mola" : "Ortak tur"); yaz("ortak-sayac", t);
-  yaz("ortak-sonra", (mola ? "çalışma " : "mola ") + new Date(son).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" }).replace(":", "."));
-  return `${t} ${mola ? "Ortak mola" : "Ortak tur"}`;
+// Beklerken sayaç: seçilen süre salona girince kendiliğinden başlar. Yalnızca bu cihazda işler, sunucuya bildirilmez
+let tekBitis = +depo.getItem("tek") || 0, tekCaldi = tekBitis <= Date.now();
+function tekAyarla(an) {
+  tekBitis = an; tekCaldi = !an;
+  if (an) depo.setItem("tek", an); else depo.removeItem("tek");
 }
+function tekCiz() {      // sayaç işliyorsa kalan süreyi döndürür
+  const kalan = Math.max(0, Math.ceil((tekBitis - Date.now()) / 1000));
+  if (!kalan && !tekCaldi) { tekCaldi = true; navigator.vibrate?.(150); }
+  yaz("tek-sayac", saat(kalan));
+  yaz("tek-bilgi", kalan ? `${durum.sure} dakikalık çalışma` : "Süreyi tamamladın, biraz mola ver.");
+  $("tek-basla").hidden = kalan > 0;
+  return kalan && saat(kalan);
+}
+$("tek-basla").onclick = () => { tekAyarla(Date.now() + durum.sure * 60000); tikla(); };
 $("oneri-ac").onclick = () => { $("form").elements.baska.checked = true; eylem("baska"); };
 
 // En yoğun aralık: herkes aynı anda otursun diye. Türkiye yıl boyunca UTC+3.
@@ -1084,7 +1093,8 @@ $("haber-ac").onclick = async () => {
 const saat = sn => `${String(Math.floor(sn / 60)).padStart(2, "0")}:${String(sn % 60).padStart(2, "0")}`;
 function tikla() {
   if (durum?.durum === "bekliyor") {
-    document.title = ortakCiz();
+    const t = tekCiz();
+    document.title = t ? `${t} Çalışma` : "Mola | Karşı Sandalye";
     return;
   }
   if ($("oturum").hidden) { document.title = "Karşı Sandalye"; return; }
