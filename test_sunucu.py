@@ -22,9 +22,9 @@ class Temel(unittest.TestCase):
         c.__enter__()
         self.addCleanup(c.__exit__, None, None, None)
 
-    def otur(self, cihaz, k=None, iz=None, **ek):
+    def otur(self, cihaz, k=None, iz=None, ag=None, **ek):
         veri = dict(okul="ODTÜ", ders="Fizik", hedef="", dakika=25, tarz="sohbet", onay=True, cihaz=cihaz) | ek
-        return s.kisiler[s.otur(veri, k, iz or cihaz.encode())["anahtar"]]
+        return s.kisiler[s.otur(veri, k, iz or cihaz.encode(), ag or cihaz.encode())["anahtar"]]
 
     def molada(self):
         a, b = self.otur(A), self.otur(B, hedef="Konu tekrarı")
@@ -70,6 +70,54 @@ class Engel(Temel):
         veri = dict(okul="Ş" * 80, ders="Ş" * 40, hedef="Ş" * 90, dakika=25, tarz="sohbet", baska=True, onay=True,
                     cihaz=A, engeller=["a" * 16] * s.EN_COK_ENGEL, anahtar="x" * 32)
         self.assertLess(len(json.dumps(veri, ensure_ascii=False).encode()), 4096)
+
+
+class KendiyleEslesme(Temel):
+    def gor(self, k):
+        k["gorulme"] = self.an
+        return s.gorunum(k)["durum"]
+
+    def test_ayni_cihaz_kendiyle_eslesmez(self):
+        a, b = self.otur(A), self.otur(A)
+        self.assertEqual((self.gor(a), self.gor(b)), ("bekliyor", "bekliyor"))
+        self.assertEqual(self.otur(B)["durum"], "masada")      # başkasıyla eşleşebilir
+
+    def test_ayni_cihazin_terk_edilen_masasi_kalkar(self):
+        a = self.otur(A)
+        self.an += 10
+        b = self.otur(A)
+        self.assertEqual((a["durum"], b["durum"]), ("disarida", "bekliyor"))
+        self.otur(B)
+        self.assertEqual(b["durum"], "masada")
+
+    def test_baska_tarayicida_birakilan_masayla_eslesmez(self):
+        self.otur(A, ag=b"ev")                                 # Instagram'ın içinden girdi, sonra Safari'ye geçti
+        for _ in range(40):
+            self.an += 2.5
+            k = self.otur(B, ag=b"ev") if _ == 3 else k if _ > 3 else None
+            if k:
+                self.assertEqual(self.gor(k), "bekliyor")
+
+    def test_ayni_agdaki_iki_ogrenci_eslesir(self):
+        a = self.otur(A, ag=b"kampus")
+        self.an += 60                                          # sekmesi arkada, dakikada bir soruyor
+        b = self.otur(B, ag=b"kampus")
+        self.assertEqual(b["durum"], "bekliyor")
+        self.an += 2
+        self.assertEqual((self.gor(a), b["durum"]), ("masada", "masada"))
+
+    def test_farkli_agda_arkadaki_sekme_hemen_eslesir(self):
+        self.otur(A)
+        self.an += 60
+        self.assertEqual(self.otur(B)["durum"], "masada")
+
+    def test_haber_isteyip_cikan_ayni_agda_da_eslesir(self):
+        s.haberler.clear()
+        a = self.otur(A, ag=b"kampus")
+        s.haberler[a["kod"]] = {"adres": "x", "okul_key": a["okul_key"], "baska": False, "engelli": set(), "an": self.an}
+        self.an += 60
+        self.assertEqual(self.otur(B, ag=b"kampus")["durum"], "masada")
+        self.assertEqual(s.haber_kuyrugu.get_nowait(), "x")
 
 
 class Sikayet(Temel):

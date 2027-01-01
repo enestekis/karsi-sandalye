@@ -48,6 +48,7 @@ COCUK = Path(__file__).with_name("cocuk.html")       # Google Play bu sayfayı z
 SURELER = (25, 50, 90)
 MOLA_DK = 10
 BEKLEYEN_ZAMAN_ASIMI = 90   # arka plandaki sekmeler dakikada bir sorabiliyor
+ACIK_SAYFA = 4              # bekleyen sayfa açıkken 2,5 saniyede bir sorar; bundan uzun susan sayfa arkada ya da kapalı
 OKUL_ONCELIGI = 15          # saniye; başka okula geçmeden önce kendi okulundan birini bekle
 MASA_SAATI = 21             # en yoğun aralığın başı, takvim bunu hatırlatır; index.html'de de yazar
 HABER_BEKLE = 10            # saniye; hemen vazgeçen kişi için kimseye bildirim gitmesin
@@ -230,11 +231,24 @@ def engelli_mi(k, a):
     return a["kod"] in k["engelli"] or an is not None and 0 <= a["dogus"] - an < ENGEL_SURESI
 
 
+def terk_mi(a):
+    return time.time() - a["gorulme"] > ACIK_SAYFA
+
+
+def kendisi_mi(k, a):
+    """a, k'nin kendi bıraktığı masa olabilir mi? Başka tarayıcıdan dönen kişi yalnızca ağından tanınır.
+
+    Aynı ağdaki gerçek öğrenci engellenmez: sayfası yeniden sorduğu anda eşleşir.
+    Haber isteyip çıkan kişi bilerek susar, ona bildirim gider.
+    """
+    return a["kod"] == k["kod"] or a["ag"] == k["ag"] and terk_mi(a) and a["kod"] not in haberler
+
+
 def eslestir(k):
     adaylar = [a for a in kisiler.values()
                if a is not k and a["durum"] == "bekliyor" and aktif_mi(a)
                and deneme_mi(a["okul_key"]) == deneme_mi(k["okul_key"])
-               and not engelli_mi(k, a) and not engelli_mi(a, k)]
+               and not kendisi_mi(k, a) and not engelli_mi(k, a) and not engelli_mi(a, k)]
     ayni_okul = [a for a in adaylar if a["okul_key"] == k["okul_key"]]
     # Başka okul yalnızca iki taraf da istediyse ve biri bir süredir bekliyorsa
     adaylar = ayni_okul or [a for a in adaylar if a["baska"] and k["baska"]
@@ -403,7 +417,7 @@ def kota_izni(bayt):
 
 # ---- istekler ----
 
-def otur(veri, k, iz=b""):
+def otur(veri, k, iz=b"", ag=b""):
     kod = cihaz_kodu(veri.get("cihaz"))
     if kod in YASAKLI:
         raise Hata("Şikâyetler nedeniyle bu cihazdan masaya oturulamıyor. İtiraz için gizlilik sayfasındaki adrese yaz.")
@@ -431,8 +445,11 @@ def otur(veri, k, iz=b""):
              "engelli_iz": {}, "iz": iz, "kod": kod, "dogus": time.time(), "masa": None, "durum": "disarida"}
         kisiler[k["anahtar"]] = k
     kalk(k)
+    for a in kisiler.values():            # aynı tarayıcının bıraktığı eski masada kimse boşuna beklemesin
+        if a is not k and a["kod"] == k["kod"] and a["durum"] == "bekliyor" and terk_mi(a):
+            kalk(a)
     k["engelli"] |= engeller
-    k.update(okul=okul, okul_key=sade(okul), ders=ders, ders_key=sade(ders),
+    k.update(ag=ag, okul=okul, okul_key=sade(okul), ders=ders, ders_key=sade(ders),
              hedef=hedef, dakika=veri["dakika"], tarz=veri["tarz"], baska=veri.get("baska") is True,
              rumuz=rumuz_uret(), durum="bekliyor", bekleme=time.time(), gorulme=time.time())
     kisi_adimi(k, "oturan")
@@ -927,7 +944,7 @@ class Isleyici(BaseHTTPRequestHandler):
             # Yeni kayıt adres başına, masa değiştirme kişi başına sınırlı
             if not (izin(kisi_kovalari, ("otur", k["id"]), 1 / 15, 6) if k else izin(yeni_kovalari, ip, .15, 90)):
                 return cok_hizli
-            return 200, otur(veri, k, self.ozet(ip.hex() + self.headers.get("User-Agent", "")))
+            return 200, otur(veri, k, self.ozet(ip.hex() + self.headers.get("User-Agent", "")), self.ozet(ip.hex()))
         # Tek adres bildirim listesini doldurup başkalarının yerini kapmasın
         if self.path == "/api/haber" and veri.get("adres") is not None and not izin(haber_kovalari, ip, 1 / 20, 30):
             return cok_hizli
