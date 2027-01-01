@@ -400,15 +400,15 @@ def izin(tablo, ad, saniyede, birikim, miktar=1):
 # ---- veri kotası ----
 # Render'da aylık 5 GB aşılırsa, hesapta kart varsa ücret çıkar. Site bu bütçeyi aşacak yanıtı
 # göndermez, bağlantıyı kapatır: saldırı faturaya değil, en fazla geçici duraklamaya yol açar.
-AYLIK_KOTA = float(os.environ.get("AYLIK_KOTA_GB", 4)) * 1e9
+AYLIK_KOTA = float(os.environ.get("AYLIK_KOTA_GB", 20)) * 1e9
 KOTA_BIRIKIM = AYLIK_KOTA / 10
 YANIT_EKI = 900                        # başlıklar ve bağlantı için yanıt başına pay
-kota = {"site": (AYLIK_KOTA / 40, time.time())}     # yeniden başlayınca küçük bir payla başla
+kota = {"site": (KOTA_BIRIKIM, time.time())}     # yeniden başlayınca dolu başlar: kalabalıktan hemen önce yayın yapılabilir
 haber_kovalari = {}                    # bir adresin bildirim istekleri
 dosya_kovalari = {}                    # bir adresin sayfa ve yazı tipi indirmeleri
 api_kovalari = {}                      # bir adresin diğer yanıtları; reddedilen istekler de buradan düşer
 # Birikimler 10 dakikada dolar: kayıt o sürede silindiği için bekleyip baştan başlamak kazandırmaz
-DOSYA_HIZI, API_HIZI = 20_000, 25_000  # bayt/saniye
+DOSYA_HIZI, API_HIZI = 60_000, 75_000  # bayt/saniye
 
 
 def kota_izni(bayt):
@@ -942,7 +942,7 @@ class Isleyici(BaseHTTPRequestHandler):
                 if izin(kovalar, ("tahmin", ip), 5, 60) else cok_hizli
         if self.path == "/api/otur":
             # Yeni kayıt adres başına, masa değiştirme kişi başına sınırlı
-            if not (izin(kisi_kovalari, ("otur", k["id"]), 1 / 15, 6) if k else izin(yeni_kovalari, ip, .15, 90)):
+            if not (izin(kisi_kovalari, ("otur", k["id"]), 1 / 15, 6) if k else izin(yeni_kovalari, ip, .5, 300)):
                 return cok_hizli
             return 200, otur(veri, k, self.ozet(ip.hex() + self.headers.get("User-Agent", "")), self.ozet(ip.hex()))
         # Tek adres bildirim listesini doldurup başkalarının yerini kapmasın
