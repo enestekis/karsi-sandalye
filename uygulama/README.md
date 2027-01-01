@@ -12,6 +12,7 @@ Aynı kod iki telefonda da çalışır.
 | Mağaza yazıları, inceleme notu, veri beyanı | [`magaza/magaza-metinleri.md`](../magaza/magaza-metinleri.md) |
 | Apple'ın zorunlu şartları, madde madde | [`magaza/apple-kurallari.md`](../magaza/apple-kurallari.md) |
 | Google Play'in zorunlu şartları, madde madde | [`magaza/play-kurallari.md`](../magaza/play-kurallari.md) |
+| **Bütün resimler tek sayfada**: simge, kapak, ekran görüntüleri | [`magaza/README.md`](../magaza/README.md) |
 | App Store görüntüleri (1290 x 2796) | [`magaza/appstore/`](../magaza/appstore) |
 | Google Play görüntüleri, simge, kapak | [`magaza/play/`](../magaza/play) |
 | Karekod, afiş, yapışkan not | [`karekod/`](../karekod) |
