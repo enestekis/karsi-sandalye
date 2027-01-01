@@ -44,6 +44,7 @@ SAYFA = Path(__file__).with_name("index.html")
 OKUL_DOSYASI = Path(__file__).with_name("universiteler.json")
 GIZLILIK = Path(__file__).with_name("gizlilik.html")
 BILDIRIM_KODU = Path(__file__).with_name("sw.js")
+COCUK = Path(__file__).with_name("cocuk.html")       # Google Play bu sayfayı zorunlu tutuyor
 SURELER = (25, 50, 90)
 MOLA_DK = 10
 BEKLEYEN_ZAMAN_ASIMI = 90   # arka plandaki sekmeler dakikada bir sorabiliyor
@@ -737,7 +738,7 @@ def oku(dosya, _degisme):
     """Dosyanın içeriği, sıkıştırılmışı ve başlıkları."""
     ham = dosya.read_bytes()
     csp, onbellek = "default-src 'none'; frame-ancestors 'none'", "public, max-age=604800"
-    if dosya == GIZLILIK:
+    if dosya in (GIZLILIK, COCUK):
         for ad, bos in (("VERI_SORUMLUSU", "Karşı Sandalye ekibi"), ("ILETISIM_EPOSTA", "Henüz eklenmedi")):
             ham = ham.replace(f"{{{{{ad}}}}}".encode(), html.escape(os.environ.get(ad) or bos).encode())
         csp = "default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
@@ -856,7 +857,7 @@ class Isleyici(BaseHTTPRequestHandler):
     def do_GET(self):
         self.close_connection = True
         yol = self.path.split("?")[0]
-        dosya = {"/": SAYFA, "/universiteler.json": OKUL_DOSYASI, "/gizlilik": GIZLILIK, "/sw.js": BILDIRIM_KODU}.get(yol) or EK_DOSYALAR.get(yol)
+        dosya = {"/": SAYFA, "/universiteler.json": OKUL_DOSYASI, "/gizlilik": GIZLILIK, "/sw.js": BILDIRIM_KODU, "/cocuk-guvenligi": COCUK}.get(yol) or EK_DOSYALAR.get(yol)
         ham, sikisik, tur, csp, onbellek = oku(dosya, dosya.stat().st_mtime) if dosya else (b"", b"", "", "", "")
         if yol == "/masa-saati.ics":
             ham = takvim()
