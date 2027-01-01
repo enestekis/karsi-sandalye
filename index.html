@@ -240,6 +240,14 @@ footer ul { padding-left: 1.2rem; display: grid; gap: .4rem; }
 #ekle h2 { font-size: 1.6rem; outline: none; }
 #ekle p { margin-top: .5rem; }
 #ekle ol { margin: 1rem 0 0; padding-left: 1.4rem; display: grid; gap: .6rem; }
+#ekle svg { width: 1.6em; height: 1.6em; padding: .2em; vertical-align: -.45em; border-radius: 6px; background: #dfe3fa; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+#ekle.altta { margin-bottom: .75rem; }      /* ok, Safari'nin alttaki düğmesini göstersin */
+#ekle.altta img { display: none; }
+#ekle.altta div { margin-top: .8rem; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; }
+#ekle.sagda div { grid-template-columns: 1fr auto; }
+#ekle.altta .dugme { justify-self: start; width: auto; margin: 0; padding-inline: 0; background: none; color: inherit; font-weight: 400; text-decoration: underline; text-underline-offset: .2em; }
+#ekle #ekle-ok { margin: 0; font-weight: 700; }
+#ekle-ok svg { background: var(--isik); animation: ziplar 1.2s infinite; }
 #ekle li::marker { font-weight: 700; }
 #ekle .not { margin-top: 1rem; color: var(--soluk); }
 #ekle .dugme { width: 100%; min-height: 46px; margin-top: 1.25rem; }
@@ -398,7 +406,7 @@ footer ul { padding-left: 1.2rem; display: grid; gap: .4rem; }
     <li>Okulun, dersin, hedefin, rumuzun ve ipucun masa kapandıktan en geç 10 dakika sonra silinir.</li>
     <li>“Biri gelince haber ver” dersen tarayıcının verdiği bildirim adresi, okulun, başka okul tercihin ve engellediklerinin kodları bildirim gidene kadar, en çok 24 saat tutulur. Sonra silinir.</li>
     <li>Biri seni şikâyet ederse o masada yazdıkların incelenmek üzere sunucu kaydına geçer. Başka hiçbir durumda yazdıkların kaydedilmez.</li>
-    <li>Telefonunda ya da bilgisayarında yalnızca masana dönmeni sağlayan rastgele bir anahtar, engellemenin kalıcı olmasını sağlayan rastgele bir cihaz kodu, engellediklerinin kodları ile tanıtımı ve ana ekrana ekleme önerisini gördüğün bilgisi, beklerken sayaç başlattıysan onun bitiş saati, haber istediysen formu dolduran son bilgilerin tutulur. Reklam ve izleme çerezi yoktur.</li>
+    <li>Telefonunda ya da bilgisayarında yalnızca masana dönmeni sağlayan rastgele bir anahtar, engellemenin kalıcı olmasını sağlayan rastgele bir cihaz kodu, engellediklerinin kodları ile tanıtımı ve ana ekrana ekleme önerisini gördüğün bilgisi, beklerken sayaç başlattıysan onun bitiş saati, haber istediysen formu dolduran son bilgilerin tutulur. iPhone'da haber için ana ekrana eklersen masanın anahtarı ve bu bilgiler simgenin adresinde de durur, sunucuya gitmez. Reklam ve izleme çerezi yoktur.</li>
     <li>Her gün kaç kişinin siteyi açtığını, formu doldurmaya başladığını, masaya oturduğunu, 1 dakika beklediğini, eşleştiğini ve haber istediğini, kaç masa kurulduğunu ve kaç bildirim gönderildiğini sayıyoruz. Yalnızca toplam sayılar tutulur; okul, kişi ya da yazdığın bir şey yer almaz.</li>
     <li>Site, Render şirketinin Almanya'daki sunucusunda çalışır. Render, IP adresin gibi bağlantı bilgilerini kendi kurallarına göre işleyebilir.</li>
   </ul>
@@ -443,10 +451,15 @@ footer ul { padding-left: 1.2rem; display: grid; gap: .4rem; }
 <dialog id="ekle" class="kagit" aria-labelledby="ekle-baslik">
   <img src="/simge/180.png" alt="" loading="lazy">
   <h2 id="ekle-baslik" tabindex="-1" autofocus>Telefonuna ekle</h2>
-  <p>Karşı Sandalye ana ekranında dursun, uygulama gibi tam ekran açılsın.</p>
-  <ol id="ekle-adimlar"></ol>
+  <p id="ekle-neden"></p>
+  <ol data-yol="yeni" hidden><li>Sağ alttaki <svg viewBox="0 0 24 24" role="img" aria-label="Üç nokta"><path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3.6"/></svg> düğmesine dokun.</li><li><svg viewBox="0 0 24 24" role="img" aria-label="Paylaş simgesi"><path d="M8 9H5.5v11.5h13V9H16M12 15V3.5M8.3 7 12 3.3 15.7 7"/></svg> <b>Paylaş</b>'ı seç.</li><li>Listeyi aşağı kaydır, <svg viewBox="0 0 24 24" role="img" aria-label="Artı simgesi"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M12 8v8M8 12h8"/></svg> <b>Ana Ekrana Ekle</b>'yi seç, sonra <b>Ekle</b>'ye dokun.</li><li data-haber>Ana ekranındaki <b>Karşı Sandalye</b>'yi aç, haber düğmesine dokun ve <b>İzin Ver</b>'i seç.</li></ol>
+  <ol data-yol="alt" hidden><li>Alttaki <svg viewBox="0 0 24 24" role="img" aria-label="Paylaş simgesi"><path d="M8 9H5.5v11.5h13V9H16M12 15V3.5M8.3 7 12 3.3 15.7 7"/></svg> simgesine dokun.</li><li>Listeyi aşağı kaydır, <svg viewBox="0 0 24 24" role="img" aria-label="Artı simgesi"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M12 8v8M8 12h8"/></svg> <b>Ana Ekrana Ekle</b>'yi seç, sonra <b>Ekle</b>'ye dokun.</li><li data-haber>Ana ekranındaki <b>Karşı Sandalye</b>'yi aç, haber düğmesine dokun ve <b>İzin Ver</b>'i seç.</li></ol>
+  <ol data-yol="ust" hidden><li>Adres çubuğundaki <svg viewBox="0 0 24 24" role="img" aria-label="Paylaş simgesi"><path d="M8 9H5.5v11.5h13V9H16M12 15V3.5M8.3 7 12 3.3 15.7 7"/></svg> simgesine dokun.</li><li>Listeyi aşağı kaydır, <svg viewBox="0 0 24 24" role="img" aria-label="Artı simgesi"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M12 8v8M8 12h8"/></svg> <b>Ana Ekrana Ekle</b>'yi seç, sonra <b>Ekle</b>'ye dokun.</li><li data-haber>Ana ekranındaki <b>Karşı Sandalye</b>'yi aç, haber düğmesine dokun ve <b>İzin Ver</b>'i seç.</li></ol>
+  <ol data-yol="uygulama" hidden><li>Bu sayfadaki <svg viewBox="0 0 24 24" role="img" aria-label="Üç nokta"><path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3.6"/></svg> düğmesine dokun.</li><li><b>Harici tarayıcıda aç</b> ya da <b>Safari'de aç</b>'ı seç.</li><li>Safari'de bu düğmeye yeniden dokun.</li></ol>
+  <ol data-yol="android" hidden><li>Tarayıcının menüsünü aç: genellikle sağ üstteki üç nokta.</li><li>“Ana ekrana ekle” ya da “Uygulamayı yükle”yi seç.</li><li>Çıkan pencerede onayla.</li></ol>
   <p class="not" id="ekle-not"></p>
-  <button class="dugme" type="button" id="ekle-kapat">Anladım</button>
+  <div><button class="dugme" type="button" id="ekle-kapat">Kapat</button>
+  <p id="ekle-ok" aria-hidden="true" hidden>Buradan başla <svg viewBox="0 0 24 24"><path d="M12 3v17M5 13l7 7 7-7"/></svg></p></div>
 </dialog>
 <dialog id="takvim" class="kagit" aria-labelledby="takvim-baslik">
   <h2 id="takvim-baslik" tabindex="-1" autofocus>Her akşam 21.00</h2>
@@ -557,6 +570,17 @@ if (!/^[0-9a-f]{32}$/.test(cihaz || "")) {
 }
 const engeller = () => (localStorage.getItem("engeller") || "").split(",").filter(Boolean);
 const engelEkle = kod => localStorage.setItem("engeller", [...engeller().filter(e => e !== kod), kod].slice(-100).join(","));
+// iPhone'da ana ekrandaki site Safari'den ayrı saklar: bekleyen masa oraya adresin # kısmında taşınır, bu kısım sunucuya gitmez
+let tasindi = false;
+if (location.hash.startsWith("#masa=")) {
+  if (iphone && eklenmis) try {
+    const { anahtar: a, ...form } = JSON.parse(decodeURIComponent(location.hash.slice(6))), gecen = Date.now() - form.an;
+    if (gecen < 600000 && !localStorage.getItem("anahtar")) { localStorage.setItem("anahtar", a); tasindi = true; }
+    if (gecen < 86400000 && !localStorage.getItem("haber")) localStorage.setItem("haber", JSON.stringify(form));
+    localStorage.setItem("rehber", "1");
+  } catch {}      // bozuk adres: site her zamanki gibi açılır
+  history.replaceState(null, "", "/");
+}
 let anahtar = depo.getItem("anahtar") || localStorage.getItem("haber-anahtar"), durum = null, bitis = 0, sira = 0, cizilen = 0, yolda = 0, mesajIzi = "", ekranKilidi = null;
 
 async function iste(yol, veri = {}) {
@@ -844,13 +868,17 @@ const kural = window.trustedTypes?.createPolicy("bildirim", { createScriptURL: (
 const bildirimVar = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
 let haberNotu = "", haberSuruyor = false;
 function haberCiz(g) {
-  if (g.durum !== "bekliyor") { haberNotu = ""; return; }
+  if (g.durum !== "bekliyor") {
+    if (location.hash) { $("ekle").close(); ekleTemizle(); }      // eklerken biri oturdu ya da masa kapandı
+    haberNotu = ""; return;
+  }
   const ekleGerek = iphone && !eklenmis;      // iPhone bildirime yalnızca ana ekrana eklenen sitede izin verir
   $("haber-ac").hidden = !bildirimVar && !ekleGerek;
   $("haber-ac").disabled = haberSuruyor;
   $("haber-ac").className = g.haberim ? "baglanti" : $("oneri").hidden ? "dugme" : "dugme cizgili";      // aynı anda tek dolu düğme
   yaz("haber-ac", haberSuruyor ? "Hazırlanıyor" : g.haberim ? "Bildirimi iptal et" : "Biri gelince haber ver");
   const not = (g.haberim ? "Gidebilirsin. Biri oturunca bildirim gelir." : haberNotu)
+    || (tasindi && bildirimVar && Notification.permission === "default" ? "Son adım: haber düğmesine dokun, “İzin Ver”i seç." : "")
     || (g.haber ? `Haber bekleyen ${g.haber} kişiye seni bildirdik, birkaç dakika bekle.` : "");
   yaz("bekleme-not", not || (telefon ? "Eşleşene kadar bu sayfada kal." : "Bu sekme açık kalsın, çalışmaya başlayabilirsin."));
 }
@@ -864,11 +892,11 @@ async function haberIste() {
     applicationServerKey: Uint8Array.from(atob(a.replace(/-/g, "+").replace(/_/g, "/")), h => h.charCodeAt(0)) });
   await iste("haber", { adres: abone.endpoint });
   if (!telefon) localStorage.setItem("haber-anahtar", anahtar);      // sekme kapansa da bildirim aynı masayı açsın
-  const { okul, ders, hedef, sure, tarz, baska } = durum;      // bildirime dokununca form dolu gelsin
-  localStorage.setItem("haber", JSON.stringify({ an: Date.now(), okul, ders, hedef, sure, tarz, baska }));
+  localStorage.setItem("haber", JSON.stringify(formBilgisi()));      // bildirime dokununca form dolu gelsin
 }
+const formBilgisi = () => { const { okul, ders, hedef, sure, tarz, baska } = durum; return { an: Date.now(), okul, ders, hedef, sure, tarz, baska }; };
 $("haber-ac").onclick = async () => {
-  if (!bildirimVar) { yaz("ekle-not", "Sonra siteyi ana ekranından aç, masaya otur ve “Biri gelince haber ver”e yeniden dokun."); return $("ekle").showModal?.(); }
+  if (!bildirimVar) return ekleAc(true);
   haberNotu = ""; haberSuruyor = true; haberCiz(durum);
   try {
     if (durum.haberim) { localStorage.removeItem("haber"); await iste("haber", { iptal: true }); }
@@ -988,15 +1016,33 @@ function kartCiz() {
 function kartBitti() { localStorage.setItem("ekle", "1"); kartCiz(); }
 addEventListener("beforeinstallprompt", e => { e.preventDefault(); kurulum = e; });
 addEventListener("appinstalled", () => { $("ekle-ac").hidden = true; kartBitti(); });
-$("ekle-adimlar").replaceChildren(...(iphone
-  ? ["Paylaş düğmesine dokun: içinden yukarı ok çıkan kare. Göremiyorsan önce ••• menüsünü aç.", "Listeyi aşağı kaydır, “Ana Ekrana Ekle”yi seç.", "Sağ üstteki “Ekle”ye dokun."]
-  : ["Tarayıcının menüsünü aç: genellikle sağ üstteki üç nokta.", "“Ana ekrana ekle” ya da “Uygulamayı yükle”yi seç.", "Çıkan pencerede onayla."]
-).map(m => Object.assign(document.createElement("li"), { textContent: m })));
-const EKLE_NOTU = `Instagram ya da X gibi bir uygulamanın içindeysen önce sayfayı ${iphone ? "Safari'de" : "Chrome'da"} aç.`;
+// Düğmelerin yeri tarayıcıya göre değişir: Safari 26'dan beri Paylaş, sağ alttaki ••• menüsünde
+const ua = navigator.userAgent, MANIFEST = document.querySelector("link[rel=manifest]");
+const ekleYolu = !iphone ? "android"
+  : !/Safari\//.test(ua) || /Instagram|FBA[NV]|TikTok|musical_ly|Snapchat|Twitter/.test(ua) ? "uygulama"
+  : !/iPhone|iPod/.test(ua) || /CriOS|FxiOS|EdgiOS/.test(ua) ? "ust"
+  : +(/Version\/(\d+)/.exec(ua)?.[1]) >= 26 ? "yeni" : "alt";
+function ekleAc(haber = false) {
+  const altta = ekleYolu === "yeni" || ekleYolu === "alt";
+  document.querySelectorAll("#ekle ol").forEach(l => l.hidden = l.dataset.yol !== ekleYolu);
+  document.querySelectorAll("#ekle [data-haber]").forEach(l => l.hidden = !haber);
+  $("ekle").classList.toggle("altta", altta); $("ekle").classList.toggle("sagda", ekleYolu === "yeni"); $("ekle-ok").hidden = !altta;
+  yaz("ekle-baslik", ekleYolu === "uygulama" ? "Önce Safari'de aç" : haber ? "Haber için ana ekrana ekle" : "Telefonuna ekle");
+  yaz("ekle-neden", ekleYolu === "uygulama" ? "Bu uygulamanın içinden ana ekrana eklenemiyor."
+    : haber ? "iPhone bildirime yalnızca ana ekrandaki sitelerde izin veriyor. Bir kez yeterli." : "Karşı Sandalye ana ekranında dursun, uygulama gibi tam ekran açılsın.");
+  yaz("ekle-not", iphone ? (altta ? "Düğme orada değilse adres çubuğunun yanına bak." : "") : "Instagram ya da X gibi bir uygulamanın içindeysen önce sayfayı Chrome'da aç.");
+  if (haber && ekleYolu !== "uygulama") {      // pencere açıkken eklenirse uygulama aynı masada açılır
+    history.replaceState(null, "", "#masa=" + encodeURIComponent(JSON.stringify({ ...formBilgisi(), anahtar })));
+    MANIFEST.href = "/simge/iphone.webmanifest";
+  }
+  $("ekle").showModal?.();
+}
+function ekleTemizle() { history.replaceState(null, "", "/"); MANIFEST.href = "/simge/uygulama.webmanifest"; }
+$("ekle").onclose = ekleTemizle;
 $("kart-kapat").onclick = kartBitti;
 $("ekle-ac").onclick = $("kart-ekle").onclick = async () => {
   kartBitti();
-  if (!kurulum) { yaz("ekle-not", EKLE_NOTU); return $("ekle").showModal?.(); }
+  if (!kurulum) return ekleAc();
   const k = kurulum; kurulum = null;      // tarayıcı aynı pencereyi yalnızca bir kez açtırır
   await k.prompt();
 };
