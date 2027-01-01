@@ -124,14 +124,42 @@ dialog::backdrop { background: #14173ad9; }
 /* Bekleme */
 #bekleme, #son { text-align: center; display: grid; justify-items: center; gap: 1rem; }
 #bekleme p, #son p { max-width: 46ch; text-wrap: balance; }
-#tek, #oneri { display: grid; justify-items: center; gap: .6rem; padding: 1rem 1.25rem; border: 2px solid #6169bd; border-radius: 14px; width: min(400px, 100%); }
-#oneri { border-color: var(--isik); }
-#tek-baslik, #oneri strong { font: 600 1.25rem/1.2 var(--baslik); }
-#tek-sayac { font: 700 clamp(3rem, 14vw, 4rem)/1 var(--baslik); font-variant-numeric: tabular-nums lining-nums; }
-#tek button, #oneri button, #haber-ac { min-height: 44px; }
-.lamba { width: 110px; height: 110px; border-radius: 50%; background: var(--abajur); border: 9px solid #0e553f; display: grid; place-items: center; }
-.lamba i { width: 24px; height: 24px; border-radius: 50%; background: var(--isik); animation: kirp 2.8s ease-in-out infinite; }
-@keyframes kirp { 50% { opacity: .25; } }
+#oneri { display: grid; justify-items: center; gap: .6rem; padding: 1rem 1.25rem; border: 2px solid var(--isik); border-radius: 14px; width: min(400px, 100%); }
+#oneri strong { font: 600 1.25rem/1.2 var(--baslik); }
+#oneri button, #haber-ac { min-height: 44px; }
+
+/* Ortak salon: beklerken o an çalışan herkes kendi masasında, rumuzunun karakteriyle görünür */
+.masa.salonda { background: none; border-color: transparent; overflow: visible; min-height: 0; padding: .5rem 0 1rem; }
+#bekleme { grid-template-columns: minmax(0, 1fr); overflow-x: clip; }
+#bekleme h2 { font-variant-numeric: lining-nums; }
+#salon { width: 100%; max-width: 720px; display: block; overflow: visible; transition: height .7s cubic-bezier(.3,.7,.2,1); }
+#salon-ic, #salon-sen { transition: transform .7s cubic-bezier(.3,.7,.2,1); }
+#salon-sen { fill: var(--isik); font-weight: 700; font-size: 16px; text-anchor: middle; }
+#cizim { position: absolute; }
+.ci { stroke: var(--ci, #1a1d45); } .ci-ic { fill: var(--ci, #1a1d45); stroke: none; } .koyu { --ci: #fff; }
+.yer { transition: opacity .6s; } .yer.yeni { opacity: 0; }
+.yer .oturak { fill: #2d3374; stroke: var(--masa-kenar); stroke-width: 3; transition: fill .4s .5s; }
+.yer.ben .oturak { stroke: var(--isik); }
+.yer .tabla { fill: #333a82; stroke: var(--masa-kenar); stroke-width: 3; transition: fill .4s; }
+.yer .abajur { fill: #28305f; stroke: var(--masa-kenar); stroke-width: 4; transition: fill .3s .4s, stroke .3s .4s; }
+.yer .ampul { fill: #3a4190; transition: fill .1s .4s; }
+.yer .isik { transform: scale(0); transition: transform .4s .15s ease-in; }
+.yer .kitap, .yer .esya { opacity: 0; transform: scale(.55); transition: opacity .2s, transform .2s; }
+.yer .can { opacity: 0; transform: translateY(14px); transition: opacity .3s .5s, transform .3s .5s; }
+.yer.ust .can { transform: translateY(-14px); }
+.yer.dolu .oturak { fill: var(--abajur); transition-delay: 0s; animation: cek .65s; }
+.yer.dolu .tabla { fill: #4a52ab; transition-delay: .95s; }
+.yer.dolu .abajur { fill: var(--abajur); stroke: #0e553f; transition-delay: .2s; }
+.yer.dolu .ampul { fill: var(--isik); transition-delay: .95s; animation: kirp 1s; }
+.yer.dolu .isik { transform: none; transition: transform .5s .95s cubic-bezier(.2,.8,.3,1); }
+.yer.dolu .can { opacity: 1; transform: none; transition-delay: .3s; }
+.yer.dolu .kitap, .yer.dolu .esya { opacity: 1; transform: none; transition: opacity .35s 1.35s, transform .35s 1.35s cubic-bezier(.2,.8,.3,1.2); }
+.hemen, .hemen * { transition: none !important; animation: none !important; }
+.hayvan { stroke: #1a1d45; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
+@keyframes cek { 50% { transform: translateY(15px); } }
+@keyframes kirp { 0%, 61%, 71%, 79%, 87%, 94% { fill: #3a4190; } 62%, 70%, 80%, 86%, 95% { fill: var(--isik); } }
+#ortak { display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 0 .75rem; }
+#ortak-sayac { font: 700 clamp(2.6rem, 12vw, 3.4rem)/1 var(--baslik); font-variant-numeric: tabular-nums lining-nums; }
 
 /* Oturum */
 #oturum { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 1.5rem; }
@@ -269,7 +297,6 @@ footer ul { padding-left: 1.2rem; display: grid; gap: .4rem; }
   #kimlik { font-size: .95rem; }
   main { padding-inline: .6rem; padding-bottom: max(1rem, env(safe-area-inset-bottom)); }
   .sandalye { width: 130px; height: 24px; }
-  .lamba { width: 88px; height: 88px; }
   #cagir .dugme { padding-inline: .6rem; }
   .masa { padding: 1.1rem .85rem; }
   #okullar { max-height: 240px; }
@@ -328,8 +355,10 @@ footer ul { padding-left: 1.2rem; display: grid; gap: .4rem; }
     </section>
 
     <section id="bekleme" hidden>
-      <div class="lamba"><i></i></div>
-      <h2>Karşına biri oturunca lamba yanacak</h2>
+      <h2 id="salon-baslik"></h2>
+      <p id="salon-bilgi"></p>
+      <svg id="salon" role="img"><g id="salon-ic"></g><text id="salon-sen"></text></svg>
+      <div id="ortak"><span id="ortak-ad"></span><strong id="ortak-sayac" role="timer"></strong><span id="ortak-sonra"></span></div>
       <p id="bekleme-bilgi"></p>
       <p id="bekleme-not" aria-live="polite"></p>
       <div id="oneri" role="group" aria-labelledby="oneri-baslik" hidden>
@@ -337,17 +366,12 @@ footer ul { padding-left: 1.2rem; display: grid; gap: .4rem; }
         <p>Karşındaki okulunun adını görür.</p>
         <button class="dugme" type="button" id="oneri-ac">Evet, bak</button>
       </div>
-      <div id="tek" role="group" aria-labelledby="tek-baslik" hidden>
-        <strong id="tek-baslik"></strong><div id="tek-sayac" role="timer" hidden></div><p id="tek-bilgi"></p>
-        <button class="baglanti" type="button" id="tek-dur" hidden>Sayacı durdur</button>
-      </div>
       <button class="dugme" type="button" id="haber-ac" hidden></button>
       <div id="cagir">
         <button class="dugme cizgili" type="button" id="davet">Arkadaşını çağır</button>
-        <button class="dugme cizgili" type="button" id="tek-basla"></button>
       </div>
       <div class="masa-saati"><span>En yoğun aralık: 21.00–01.30</span><button class="baglanti" type="button" data-takvim>Takvime ekle</button></div>
-      <button class="baglanti" data-ayril>Vazgeç</button>
+      <button class="baglanti" data-ayril>Salondan çık</button>
     </section>
 
     <section id="oturum" hidden>
@@ -402,16 +426,49 @@ footer ul { padding-left: 1.2rem; display: grid; gap: .4rem; }
 <footer><details><summary>Bilgilerime ne oluyor?</summary>
   <p>Ad, e-posta ya da konum istemiyoruz. Yazdıkların yalnızca sunucunun geçici belleğinde durur; bir veritabanına ya da dosyaya kaydedilmez.</p>
   <ul>
+    <li>Ortak salonda o an çalışan herkes rumuzunun çizimini görür. Okulun, dersin ve hedefin orada görünmez.</li>
     <li>Mesajlar gönderildikten en geç 10 dakika sonra silinir. Masa kapanınca ekrandan hemen kalkar.</li>
     <li>Okulun, dersin, hedefin, rumuzun ve ipucun masa kapandıktan en geç 10 dakika sonra silinir.</li>
     <li>“Biri gelince haber ver” dersen tarayıcının verdiği bildirim adresi, okulun, başka okul tercihin ve engellediklerinin kodları bildirim gidene kadar, en çok 24 saat tutulur. Sonra silinir.</li>
     <li>Biri seni şikâyet ederse o masada yazdıkların incelenmek üzere sunucu kaydına geçer. Başka hiçbir durumda yazdıkların kaydedilmez.</li>
-    <li>Telefonunda ya da bilgisayarında yalnızca masana dönmeni sağlayan rastgele bir anahtar, engellemenin kalıcı olmasını sağlayan rastgele bir cihaz kodu, engellediklerinin kodları ile tanıtımı ve ana ekrana ekleme önerisini gördüğün bilgisi, beklerken sayaç başlattıysan onun bitiş saati, haber istediysen formu dolduran son bilgilerin tutulur. iPhone'da haber için ana ekrana eklersen masanın anahtarı ve bu bilgiler simgenin adresinde de durur, sunucuya gitmez. Reklam ve izleme çerezi yoktur.</li>
+    <li>Telefonunda ya da bilgisayarında yalnızca masana dönmeni sağlayan rastgele bir anahtar, engellemenin kalıcı olmasını sağlayan rastgele bir cihaz kodu, engellediklerinin kodları ile tanıtımı ve ana ekrana ekleme önerisini gördüğün bilgisi, haber istediysen formu dolduran son bilgilerin tutulur. iPhone'da haber için ana ekrana eklersen masanın anahtarı ve bu bilgiler simgenin adresinde de durur, sunucuya gitmez. Reklam ve izleme çerezi yoktur.</li>
     <li>Her gün kaç kişinin siteyi açtığını, formu doldurmaya başladığını, masaya oturduğunu, 1 dakika beklediğini, eşleştiğini ve haber istediğini, kaç masa kurulduğunu ve kaç bildirim gönderildiğini sayıyoruz. Yalnızca toplam sayılar tutulur; okul, kişi ya da yazdığın bir şey yer almaz.</li>
     <li>Site, Render şirketinin Almanya'daki sunucusunda çalışır. Render, IP adresin gibi bağlantı bilgilerini kendi kurallarına göre işleyebilir.</li>
   </ul>
   <p><a href="/gizlilik">Gizlilik politikasının tamamı ve iletişim</a></p></details>
   <a class="instagram" id="instagram" href="https://www.instagram.com/karsi.sandalye/" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4.2"/><path d="M17.2 6.8h.01" stroke-linecap="round" stroke-width="2.6"/></svg><span>Instagram: @karsi.sandalye</span></a></footer>
+<!-- Ortak salonun çizimleri: h ve o hayvanın gövdesi ile yüzü (sırası sunucu.py HAYVANLAR), g göz ifadesi, u takı, e masadaki eşya (numarası SIFATLAR sırası) -->
+<svg id="cizim" width="0" height="0" aria-hidden="true"><defs><radialGradient id="isik"><stop offset=".62" stop-color="#ffd66b"/><stop offset=".64" stop-color="#8f86a0"/><stop offset=".84" stop-color="#7a78a6"/><stop offset=".86" stop-color="#4a52ab"/></radialGradient><clipPath id="tabla"><rect x="1.5" y="1.5" width="107" height="101" rx="8"/></clipPath>
+<g id="kitap"><path d="M-21-15q12-5 21 0v30q-9-5-21 0zM0-15q9-5 21 0v30q-12-5-21 0z" fill="#f5f7ff" stroke="#1a1d45" stroke-width="1.6" stroke-linejoin="round"/><path d="M-17-7q7-2 13 0M-17-1q7-2 13 0M-17 5q7-2 9 0M4-7q7-2 13 0M4-1q7-2 13 0" stroke="#8a90bd" stroke-width="1.4" fill="none"/></g>
+<g id="h0" data-ad="Baykuş"><g fill="#a9744f"><path d="M-14-8l-2-12 11 6z"/><path transform="scale(-1 1)" d="M-14-8l-2-12 11 6z"/></g><ellipse rx="16" ry="15" fill="#a9744f"/><g fill="#fff3dc" stroke-width="1.4"><circle cx="-6.5" cy="-2" r="6.5"/><circle cx="6.5" cy="-2" r="6.5"/></g></g><g id="o0"><path d="M-2.8 2h5.6L0 8z" fill="#f4a72c" stroke-width="1.2"/></g>
+<g id="h1" data-ad="Kirpi"><path d="M-19 6l-2-6 4-3-2-6 5-1 0-6 6 1 2-5 6 3 6-3 2 5 6-1 0 6 5 1-2 6 4 3-2 6-5 8h-28z" fill="#7a5340"/><ellipse cy="5" rx="12" ry="10" fill="#f6dcb8"/></g><g id="o1"><circle cy="9" r="2.6" fill="#1a1d45" stroke="none"/></g>
+<g id="h2" data-ad="Tilki"><g fill="#f08a3c"><path d="M-15-4l-1-16 13 7z"/><path transform="scale(-1 1)" d="M-15-4l-1-16 13 7z"/></g><path d="M0 16C-9 14-18 5-16-5-10-14 10-14 16-5 18 5 9 14 0 16z" fill="#f08a3c"/><g stroke="none"><g fill="#fff7ec"><path d="M-.5 15C-8 13-15.5 7-15.5 1-9 1-3 5-.5 10z"/><path transform="scale(-1 1)" d="M-.5 15C-8 13-15.5 7-15.5 1-9 1-3 5-.5 10z"/></g></g></g><g id="o2"><circle cy="13" r="2.7" fill="#1a1d45" stroke="none"/></g>
+<g id="h3" data-ad="Kaplumbağa"><path d="M-21 10C-21-22 21-22 21 10z" fill="#9a7440"/><path d="M-8-13l-4 9 5 6M8-13l4 9-5 6M-12-4l-8 3M12-4l8 3M-8-13h16" fill="none" stroke="#6d4f28" stroke-width="1.5"/><ellipse cy="6" rx="12" ry="11" fill="#9ed36a"/></g><g id="o3"><path d="M-4 10q4 3 8 0" fill="none" stroke-width="1.5"/></g>
+<g id="h4" data-ad="Karga"><path d="M-3-14l-3-6 6 3 3-5 2 7" fill="#454a70"/><ellipse rx="16" ry="15" fill="#454a70"/></g><g id="o4"><path d="M-5 1h10L0 14z" fill="#aab0cc"/></g>
+<g id="h5" data-ad="Sincap"><path d="M12 14c16 2 14-16 8-20-5-4-12 0-9 6" fill="#d98a4e"/><g fill="#b8622e"><path d="M-13-7c-3-8-1-12 1-13 4 2 6 5 6 9z"/><path transform="scale(-1 1)" d="M-13-7c-3-8-1-12 1-13 4 2 6 5 6 9z"/></g><ellipse rx="15" ry="14" fill="#b8622e"/><g stroke="none"><ellipse cx="-5" cy="6" rx="6.5" ry="5.5" fill="#f8dfc0"/><ellipse cx="5" cy="6" rx="6.5" ry="5.5" fill="#f8dfc0"/></g></g><g id="o5"><path d="M-2.6 2.5h5.2l-2.6 2.6z" fill="#1a1d45" stroke-width="1"/><path d="M-2 8h4v4h-4z" fill="#fff" stroke-width="1"/></g>
+<g id="h6" data-ad="Vaşak"><g fill="#d9a866"><path d="M-14-5l-2-13 11 6z"/><path transform="scale(-1 1)" d="M-14-5l-2-13 11 6z"/></g><path d="M-16-18l-2-5M16-18l2-5" stroke-width="2.6"/><path d="M0 15l-7-1-9 3 1-8c-4-9 3-22 15-22s19 13 15 22l1 8-9-3z" fill="#d9a866"/><g stroke="none"><ellipse cy="7" rx="8" ry="5.5" fill="#fff3dc"/></g><path d="M-4-11l1 4M4-11l-1 4M-12 1l3 1M12 1l-3 1" stroke-width="1.5"/></g><g id="o6"><path d="M-2.6 3.5h5.2l-2.6 2.6z" fill="#1a1d45" stroke-width="1"/></g>
+<g id="h7" data-ad="Leylek"><ellipse rx="14" ry="14" fill="#fff"/></g><g id="o7"><path d="M-4.5 1Q0-1.5 4.5 1L0 19z" fill="#e5483a" stroke-width="1.4"/></g>
+<g id="h8" data-ad="Su Samuru"><g fill="#7f5638"><circle cx="-13" cy="-8" r="4"/><circle cx="13" cy="-8" r="4"/></g><ellipse rx="16" ry="14" fill="#7f5638"/><g stroke="none"><ellipse cy="6" rx="11" ry="7" fill="#e9cda6"/></g></g><g id="o8"><ellipse cy="2.5" rx="3.6" ry="2.5" fill="#1a1d45" stroke="none"/><path d="M-10 6l-9-1M-10 8.5l-9 2M10 6l9-1M10 8.5l9 2" stroke-width="1.1" fill="none"/><path d="M-4 8q2 2.5 4 0 2 2.5 4 0" fill="none" stroke-width="1.3"/></g>
+<g id="h9" data-ad="Porsuk"><g fill="#454a70"><circle cx="-12" cy="-10" r="4"/><circle cx="12" cy="-10" r="4"/></g><ellipse rx="15" ry="15" fill="#fff"/><g stroke="none"><g fill="#454a70"><path d="M-4-14C-2-6-3 2-6 9c-5-2-8-8-7-14 2-5 5-8 9-9z"/><path transform="scale(-1 1)" d="M-4-14C-2-6-3 2-6 9c-5-2-8-8-7-14 2-5 5-8 9-9z"/></g></g></g><g id="o9"><ellipse cy="10" rx="3.4" ry="2.6" fill="#1a1d45" stroke="none"/></g>
+<g id="h10" data-ad="Kedi"><g fill="#9aa3c4"><path d="M-15-4v-15l12 7z"/><path transform="scale(-1 1)" d="M-15-4v-15l12 7z"/></g><ellipse rx="16" ry="14" fill="#9aa3c4"/><path d="M0-13v5M-5-12l1 4M5-12l-1 4" stroke-width="1.7"/></g><g id="o10"><path d="M-2.6 3h5.2l-2.6 2.6z" fill="#f08fa0" stroke-width="1"/><path d="M-10 6l-9-1M-10 8.5l-9 2M10 6l9-1M10 8.5l9 2" stroke-width="1.1" fill="none"/><path d="M-3.5 8q1.8 2 3.5 0 1.8 2 3.5 0" fill="none" stroke-width="1.3"/></g>
+<g id="h11" data-ad="Martı"><path d="M-20 15c0-9 5-12 9-13h22c4 1 9 4 9 13z" fill="#aab4cf"/><ellipse rx="13" ry="14" fill="#fff"/></g><g id="o11"><path d="M-4.5 0Q0-3 4.5 0L1.5 8Q0 10-1.5 8z" fill="#ffc83d" stroke-width="1.5"/><circle cx="0" cy="6.2" r="1.3" fill="#e5483a" stroke="none"/></g>
+<g id="n0"><circle r="2.1" class="ci-ic"/></g>
+<g id="n1"><circle cx="0" cy="0" r="3" fill="#1a1d45" stroke="none"/></g>
+<g id="n2"><circle r="3" fill="#fff" stroke="none"/><circle cx="0" cy="0" r="1.5" fill="#1a1d45" stroke="none"/></g>
+<g id="g0"><circle r="4.3" fill="#fff" stroke-width="1.3"/><circle cx="0" cy="1.3" r="1.9" fill="#1a1d45" stroke="none"/><path d="M-4.3.3a4.3 4.3 0 0 1 8.6 0z" fill="currentColor" stroke-width="1.3"/><path class="ci" d="M-3.5 6q3.5 1.7 7 0" stroke-width="1" fill="none"/></g>
+<g id="g1"><path class="ci" d="M-3.4-.8q3.4 4 6.8 0" stroke-width="2" fill="none"/></g>
+<g id="g2"><circle r="4.3" fill="#fff" stroke-width="1.3"/><circle cx="1.5" cy="-1.7" r="1.9" fill="#1a1d45" stroke="none"/></g>
+<g id="g3"><path class="ci" d="M3.8-6.2L-2.8-3.4" stroke-width="2.4"/></g>
+<g id="g4"><circle r="4.8" fill="#fff" stroke-width="1.3"/><circle cx="0" cy="0" r="2.7" fill="#1a1d45" stroke="none"/><circle cx="1" cy="-1" r=".9" fill="#fff" stroke="none"/></g>
+<g id="u8"><g fill="none"><path d="M5.8 0a5.5 5.5 0 1 1-11 0 5.5 5.5 0 0 1 11 0M5.8-1l3.5-1.5" stroke-width="3.8"/><path d="M5.8 0a5.5 5.5 0 1 1-11 0 5.5 5.5 0 0 1 11 0M5.8-1l3.5-1.5" stroke="#ffd66b" stroke-width="1.7"/></g></g>
+<g id="u6"><path d="M-16-2C-17-22 17-22 16-2" fill="none" stroke="#1a1d45" stroke-width="5"/><path d="M-16-2C-17-22 17-22 16-2" fill="none" stroke="#ffd66b" stroke-width="2"/><rect x="-20" y="-5" width="7" height="12" rx="3" fill="#ffd66b"/><rect x="13" y="-5" width="7" height="12" rx="3" fill="#ffd66b"/></g>
+<g id="u7"><path d="M-15-5.5Q0-12.5 15-5.5L14-10.5Q0-18 -14-10.5z" fill="#e5483a"/><path d="M14-9l7-3-1 5 2 3-8-1z" fill="#e5483a"/></g>
+<g id="u9"><g transform="translate(-10 -12)"><g fill="#fff" stroke-width="1.1"><circle cx="0" cy="-4" r="2.9"/><circle cx="3.8" cy="-1.2" r="2.9"/><circle cx="2.4" cy="3.3" r="2.9"/><circle cx="-2.4" cy="3.3" r="2.9"/><circle cx="-3.8" cy="-1.2" r="2.9"/></g><circle r="2.7" fill="#ffc83d" stroke-width="1.1"/></g></g>
+<g id="u10"><g fill="#fff" stroke-width="1.3"><circle cx="15" cy="-10" r="1.8"/><rect x="9" y="-26" width="19" height="12" rx="6"/></g><g fill="#1a1d45" stroke="none"><circle cx="14" cy="-20" r="1.5"/><circle cx="18.5" cy="-20" r="1.5"/><circle cx="23" cy="-20" r="1.5"/></g></g>
+<g id="u11"><path d="M-13-8C-9-23 8-25 19-13L13-8C6-13-6-13-13-8z" fill="#5b64c4"/><path d="M-14-7Q0-15 14-7" fill="none" stroke="#1a1d45" stroke-width="6.5"/><path d="M-14-7Q0-15 14-7" fill="none" stroke="#fff" stroke-width="3.4"/><circle cx="19" cy="-11" r="3.4" fill="#ffd66b"/></g>
+<g id="e4"><path d="M4 4l7 7" stroke-width="4"/><circle cx="-1" cy="-1" r="7" fill="#dff1ff"/><path d="M-4-3q1-2 3-2" fill="none" stroke="#fff" stroke-width="1.5"/></g>
+<g id="e5"><path d="M8-2h3.5a3.5 3.5 0 0 1 0 7H8" fill="none"/><path d="M-8-5H8V4a5 5 0 0 1-5 5H-3a5 5 0 0 1-5-5z" fill="#fff"/><path d="M-8-5H8v3H-8z" fill="#7a4a2b"/><path d="M-3-9q-2-3 0-5M3-9q-2-3 0-5" fill="none" stroke-width="1.5"/></g>
+</defs></svg>
 <dialog id="pencere" class="kagit" aria-labelledby="pencere-baslik">
   <h2 id="pencere-baslik" tabindex="-1" autofocus></h2>
   <p id="pencere-bilgi"></p>
@@ -581,14 +638,14 @@ if (location.hash.startsWith("#masa=")) {
   } catch {}      // bozuk adres: site her zamanki gibi açılır
   history.replaceState(null, "", "/");
 }
-let anahtar = depo.getItem("anahtar") || localStorage.getItem("haber-anahtar"), durum = null, bitis = 0, sira = 0, cizilen = 0, yolda = 0, mesajIzi = "", ekranKilidi = null;
+let anahtar = depo.getItem("anahtar") || localStorage.getItem("haber-anahtar"), durum = null, bitis = 0, sira = 0, cizilen = 0, yolda = 0, mesajIzi = "", ekranKilidi = null, salonIzi = "";
 
 async function iste(yol, veri = {}) {
   const no = ++sira;
   let r, g;
   yolda++;
   try {
-    r = await fetch("/api/" + yol, { method: "POST", signal: AbortSignal.timeout(12000), headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...veri, anahtar }) });
+    r = await fetch("/api/" + yol, { method: "POST", signal: AbortSignal.timeout(12000), headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...veri, ...(yol === "otur" || durum?.durum !== "masada") && { salon: salonIzi }, anahtar }) });
     g = await r.json();
     surumBak(r);
   } catch { $("baglanti-yok").hidden = false; throw new Error("Sunucuya ulaşılamadı. Bağlantını kontrol edip yeniden dene."); }
@@ -650,6 +707,9 @@ function ciz(g) {
   // Beklerken ve çalışırken gizli: Instagram açılınca site arka planda kalır, kişi masadan düşebilir
   $("giris").hidden = $("instagram").hidden = g.durum !== "disarida";
   $("bekleme").hidden = g.durum !== "bekliyor";
+  $("masa").classList.toggle("salonda", g.durum === "bekliyor");
+  $("karsi").hidden = $("benim").hidden = g.durum === "bekliyor";
+  salonCiz(g);
   $("oturum").hidden = !canli;
   $("son").hidden = !masada || canli;
   $("cikis").hidden = !canli;
@@ -660,7 +720,7 @@ function ciz(g) {
   $("oneri").hidden = !(g.durum === "bekliyor" && !g.baska && g.bekledi >= 15);
   if (g.durum === "bekliyor")
     yaz("bekleme-bilgi", g.okulda ? `${g.okul}: ${g.okulda} kişi eşleşmiş çalışıyor.` + (g.baska ? " Başka okullara da bakıyoruz." : "")
-      : g.baska ? `${g.okul} ve başka okullara bakıyoruz.` : `${g.okul}: ilk oturan sensin.`);
+      : `Karşına oturacak birini arıyoruz: ${g.okul}${g.baska ? " ve başka okullar" : ""}.`);
   haberCiz(g);
   if (!canli) { onceki = null; $("pencere").close(); bildirimKapat(); }
   if (!masada) $("sikayet").close();
@@ -671,8 +731,6 @@ function ciz(g) {
     $("son-bulusma").hidden = !g.tanisma;
     if (g.tanisma) yaz("son-bulusma", bulusmaMetni(g));
   }
-  // Açılıştaki geçici "dışarıda" hâli sayacı silmesin; sunucudan gelen ya da anahtarsız olan silsin
-  if (tekBitis && (g.durum === "masada" || g.durum === "disarida" && (!anahtar || "rumuz" in g))) tekAyarla(0);
   if (g.durum !== "disarida") calisti = masada && g.tur > 0;
   kartCiz();
   tikla();
@@ -813,25 +871,143 @@ function oturumCiz(g) {
   }
 }
 
-// Beklerken tek başına sayaç: yalnızca bu cihazda işler, sunucuya bildirilmez
-let tekBitis = +depo.getItem("tek") || 0, tekCaldi = tekBitis <= Date.now();
-function tekAyarla(an) {
-  tekBitis = an; tekCaldi = !an;
-  if (an) depo.setItem("tek", an); else depo.removeItem("tek");
+// Ortak salon. Oturma düzenleri büyüdükçe masalar küçülür; her düzen bir öncekini içerir, yani kimsenin komşusu değişmez.
+const DUZENLER = [[3, 1], [4, 1], [5, 1], [5, 2], [6, 2], [6, 3], [7, 3]], ADIM = 118, KAT = 326;      // [yan yana masa, karşılıklı sıra]
+const SIRA = [];      // oturma sırası: önce ben (alt sıranın ortası), sonra ortadan dışa
+DUZENLER.forEach(([c, r], d) => {
+  for (let kat = 0; kat < r; kat++) for (const k of [0, -1, 1, -2, 2, -3, 3]) for (const ust of [0, 1])
+    if (k >= -(c >> 1) && k < c - (c >> 1) && !SIRA.some(y => y.kat === kat && y.k === k && y.ust === ust)) SIRA.push({ d, kat, k, ust });
+});
+// Hayvanların gözü: x, y, göz kapağının rengi, göz türü, koyu yüz. Sırası sunucudaki HAYVANLAR listesiyle aynı.
+const GOZ = [[6.5, -2, "#8a5c3b", 1, 0],
+  [5, 3, "#e3bf90", 0, 0],
+  [6.5, -2, "#d9742a", 0, 0],
+  [5, 3, "#7db84c", 0, 0],
+  [6, -3, "#2f3352", 2, 1],
+  [6, -3, "#984d20", 0, 0],
+  [6, -2, "#bd8c4b", 0, 0],
+  [5.5, -3, "#c9cfe6", 0, 0],
+  [7, -3, "#64412a", 0, 0],
+  [7, -2, "#2f3352", 0, 1],
+  [6.5, -1, "#7c86ab", 0, 0],
+  [6, -3, "#c9cfe6", 0, 0]];
+let yerler = [], duzen = 0, daralma = 0, salonVeri = null;
+function svg(ad, ozellik = {}, ...ic) {
+  const e = document.createElementNS("http://www.w3.org/2000/svg", ad);
+  for (const o in ozellik) e.setAttribute(o, ozellik[o]);
+  e.append(...ic);
+  return e;
 }
-function tekCiz() {      // sayaç işliyorsa kalan süreyi döndürür
-  const kalan = Math.ceil((tekBitis - Date.now()) / 1000), isliyor = kalan > 0, bitti = tekBitis && !isliyor;
-  if (bitti && !tekCaldi) { tekCaldi = true; navigator.vibrate?.(150); }
-  yaz("tek-baslik", isliyor ? "Tek başına çalışıyorsun" : "Süreyi tamamladın");
-  yaz("tek-bilgi", isliyor ? "Biri gelince ortak süreniz baştan başlar." : "Biraz mola ver. Hazır olunca yeniden başlat.");
-  yaz("tek-basla", bitti ? "Yeniden başlat" : "Sayacı başlat"); $("tek").hidden = !isliyor && !bitti;
-  $("tek-sayac").hidden = $("tek-dur").hidden = !isliyor; $("tek-basla").hidden = isliyor;
-  if (isliyor) yaz("tek-sayac", saat(kalan));
-  return isliyor && saat(kalan);
+const parca = (ad, x = 0, y = 0, b = 1, en = b) => svg("use", { href: "#" + ad, transform: `translate(${x} ${y}) scale(${en} ${b})` });
+function karakter(sifat, hayvan) {
+  const [x, y, renk, tur, koyu] = GOZ[hayvan], g = svg("g", { class: koyu ? "hayvan koyu" : "hayvan", color: renk }, parca("h" + hayvan));
+  const b = x < 6 ? .86 : 1, ifade = sifat < 5;
+  for (const i of [-1, 1]) {
+    if (!ifade || sifat === 3) g.append(parca("n" + tur, i * x, y));
+    if (ifade) g.append(parca("g" + sifat, i * x, y, b, sifat === 3 ? i * b : b));
+  }
+  g.append(parca("o" + hayvan));
+  if (sifat === 8) g.append(parca("u8", -x, y, x / 6.5, -x / 6.5), parca("u8", x, y, x / 6.5));
+  else if (sifat > 5) g.append(parca("u" + sifat));
+  return g;
+}
+function yerAc(i) {      // boş masa: lambası sönük, sandalyesi boş
+  const { kat, k, ust } = SIRA[i], yon = ust ? -1 : 1;
+  const can = svg("g", { class: "can" }), esya = svg("g", { class: "esya" });
+  const e = svg("g", { class: `yer yeni${ust ? " ust" : ""}${i ? "" : " ben"}`, transform: `translate(${k * ADIM} ${-kat * KAT})` },
+    svg("g", { transform: `scale(1 ${yon})` },
+      svg("path", { class: "oturak", d: "M27 92v18a22 22 0 0 0 22 22h12a22 22 0 0 0 22-22v-18z" }),
+      svg("rect", { class: "tabla", width: 110, height: 104, rx: 9 }),
+      svg("g", { "clip-path": "url(#tabla)" }, svg("g", { transform: "translate(26 27)" }, svg("g", { class: "isik" }, svg("circle", { cx: 22, cy: 16, r: 74, fill: "url(#isik)" })))),
+      svg("circle", { class: "abajur", cx: 26, cy: 27, r: 16 }), svg("circle", { class: "ampul", cx: 26, cy: 27, r: 5 })),
+    svg("g", { transform: `translate(59 ${73 * yon})` }, svg("g", { class: "kitap" }, parca("kitap"))),
+    svg("g", { transform: `translate(86 ${ust ? -28 : 32}) scale(1.2)`, class: "hayvan" }, esya),
+    svg("g", { transform: `translate(55 ${123 * yon})` }, can));
+  $("salon-ic").append(e);
+  return { e, can, esya, kim: null };
+}
+function oturt(y, [kim, sifat, hayvan], gecikme) {
+  y.kim = kim; y.iz = sifat + " " + hayvan;
+  y.can.replaceChildren(svg("g", { transform: "scale(1.42)" }, karakter(sifat, hayvan)));
+  y.esya.replaceChildren(...sifat === 4 || sifat === 5 ? [parca("e" + sifat)] : []);
+  clearTimeout(y.saat); y.saat = setTimeout(() => y.e.classList.add("dolu"), gecikme);
+}
+function kaldir(y) { y.kim = null; clearTimeout(y.saat); y.e.classList.remove("dolu"); }
+function boyutla() {
+  const en = $("salon").clientWidth, [c, r] = DUZENLER[duzen], sol = -(c >> 1);
+  if (!en) return;
+  const b = Math.min(en / (c * ADIM - 4), 1.05, 430 / (r * KAT)), x = (en - (c * ADIM - 8) * b) / 2 - sol * ADIM * b;
+  const boy = Math.round(r * KAT * b + 26);
+  $("salon").style.height = boy + "px";
+  $("salon-ic").style.transform = `translate(${x}px, ${((r - 1) * KAT + 170) * b}px) scale(${b})`;
+  $("salon-sen").style.transform = `translate(${x + 55 * b}px, ${boy - 6}px)`;
+  yerler[0]?.can.firstChild?.setAttribute("transform", `scale(${c > 4 ? 1.8 : 1.42})`);      // kalabalıkta kendini bulabil
+}
+function duzenle(d) {
+  duzen = d;
+  SIRA.forEach((y, i) => {
+    if (y.d <= d && !yerler[i]) yerler[i] = yerAc(i);
+    else if (y.d > d && yerler[i]) { const { e } = yerler[i]; yerler[i] = null; e.classList.add("yeni"); setTimeout(() => e.remove(), 700); }
+  });
+  $("salon-ic").getBoundingClientRect();      // yeni masalar önce görünmez çizilsin, sonra belirsin
+  for (const y of yerler) y?.e.classList.remove("yeni");
+  boyutla();
+}
+function toparla() {      // biri kalkınca hemen daralma, biraz bekle; sonra dıştakiler içteki boş masalara geçer
+  daralma = 0;
+  const dolu = yerler.filter(y => y?.kim).length, hedef = DUZENLER.findIndex(([c, r]) => 2 * c * r >= dolu);
+  if (hedef >= duzen) return;
+  yerler.forEach((y, i) => {
+    if (!y?.kim || SIRA[i].d <= hedef) return;
+    const bos = yerler.find((z, j) => z && !z.kim && SIRA[j].d <= hedef), [s, h] = y.iz.split(" ");
+    oturt(bos, [y.kim, +s, +h], 0); kaldir(y);
+  });
+  duzenle(hedef);
+}
+function salonCiz(g) {
+  if (g.durum !== "bekliyor") {
+    if (yerler.length) { yerler.forEach(y => clearTimeout(y?.saat)); clearTimeout(daralma); yerler = []; daralma = duzen = 0; $("salon-ic").replaceChildren(); }
+    salonVeri = null; salonIzi = "";
+    return;
+  }
+  if (g.salon) { salonVeri = g.salon; salonIzi = g.salon.iz; }
+  const kisi = salonVeri?.kisi || 1, gelen = salonVeri?.yerler || [], ilk = !yerler.length;
+  yaz("salon-baslik", kisi > 1 ? `${kisi} kişi birlikte çalışıyor` : "Salonun ışığını sen yaktın");
+  yaz("salon-bilgi", kisi > 1 ? "Herkes kendi masasında, sessizce." : "Her gelen kendi lambasını yakacak.");
+  yaz("salon-sen", `Sen, ${g.rumuz}`);
+  $("salon").setAttribute("aria-label", kisi > 1 ? `Salonda ${kisi} masanın lambası yanıyor` : "Salonda yalnızca senin lamban yanıyor");
+  if (!g.yerim) return;      // ilk yanıt gelene kadar
+  if (ilk) { $("salon").classList.add("hemen"); duzenle(0); }
+  const burada = new Set(gelen.map(y => y[0])), oturan = new Set(yerler.map(y => y?.kim));
+  yerler.forEach((y, i) => { if (i && y?.kim && !burada.has(y.kim)) kaldir(y); });
+  const yeniler = gelen.filter(y => !oturan.has(y[0])), dolu = yerler.filter((y, i) => i && y?.kim).length + 1 + yeniler.length;
+  const sigan = DUZENLER.findIndex(([c, r]) => 2 * c * r >= dolu), genisle = sigan > duzen;
+  if (genisle) duzenle(sigan);
+  if (yerler[0].kim !== g.yerim[0]) oturt(yerler[0], g.yerim, ilk ? 60 : 0);
+  let sira = 0;
+  for (const y of yeniler) {      // birlikte gelenlerin lambası sırayla yanar
+    const bos = yerler.find((z, i) => i && z && !z.kim);
+    if (bos) oturt(bos, y, ilk ? 0 : (genisle ? 600 : 0) + Math.min(sira++, 12) * 220);
+  }
+  if (ilk) {
+    for (const y of yerler.slice(1)) if (y?.kim) { clearTimeout(y.saat); y.e.classList.add("dolu"); }      // benden önce gelenler hazır dursun
+    boyutla(); $("salon-ic").getBoundingClientRect(); $("salon").classList.remove("hemen");
+  }
+  if (sigan >= duzen) { clearTimeout(daralma); daralma = 0; } else daralma ||= setTimeout(toparla, 20000);
+}
+new ResizeObserver(() => { if (yerler.length) boyutla(); }).observe($("bekleme"));
+
+// Ortak tur: saate bağlı olduğu için herkeste aynı anda işler. Her yarım saatin ilk 25 dakikası çalışma, son 5'i mola.
+let ortakEvre = null;
+function ortakCiz() {
+  const an = Date.now(), gecen = an % 1800000, mola = gecen >= 1500000, son = an - gecen + (mola ? 1800000 : 1500000), t = saat(Math.ceil((son - an) / 1000));
+  if (ortakEvre !== null && ortakEvre !== mola) navigator.vibrate?.(150);
+  ortakEvre = mola;
+  yaz("ortak-ad", mola ? "Ortak mola" : "Ortak tur"); yaz("ortak-sayac", t);
+  yaz("ortak-sonra", (mola ? "çalışma " : "mola ") + new Date(son).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" }).replace(":", "."));
+  return `${t} ${mola ? "Ortak mola" : "Ortak tur"}`;
 }
 $("oneri-ac").onclick = () => { $("form").elements.baska.checked = true; eylem("baska"); };
-$("tek-basla").onclick = () => { tekAyarla(Date.now() + durum.sure * 60000); tikla(); $("tek-dur").focus({ focusVisible: false }); };
-$("tek-dur").onclick = () => { tekAyarla(0); tikla(); $("tek-basla").focus({ focusVisible: false }); };
 
 // En yoğun aralık: herkes aynı anda otursun diye. Türkiye yıl boyunca UTC+3.
 const MASA_SAATI = 21, YOGUN_SURE = 270, DAKIKA = 60000;
@@ -908,8 +1084,7 @@ $("haber-ac").onclick = async () => {
 const saat = sn => `${String(Math.floor(sn / 60)).padStart(2, "0")}:${String(sn % 60).padStart(2, "0")}`;
 function tikla() {
   if (durum?.durum === "bekliyor") {
-    const t = tekCiz();
-    document.title = t ? `${t} Beklerken çalışma` : "Bekleniyor | Karşı Sandalye";
+    document.title = ortakCiz();
     return;
   }
   if ($("oturum").hidden) { document.title = "Karşı Sandalye"; return; }

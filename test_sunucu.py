@@ -13,6 +13,7 @@ A, B, C = "a" * 32, "b" * 32, "c" * 32
 class Temel(unittest.TestCase):
     def setUp(self):
         s.kisiler.clear()
+        s.salon_bellegi.clear()
         self.an = 1e9
         y = mock.patch.object(s.time, "time", lambda: self.an)
         y.start()
@@ -68,7 +69,7 @@ class Engel(Temel):
 
     def test_en_uzun_istek_sinira_sigar(self):
         veri = dict(okul="Ş" * 80, ders="Ş" * 40, hedef="Ş" * 90, dakika=25, tarz="sohbet", baska=True, onay=True,
-                    cihaz=A, engeller=["a" * 16] * s.EN_COK_ENGEL, anahtar="x" * 32)
+                    cihaz=A, engeller=["a" * 16] * s.EN_COK_ENGEL, salon="a" * 8, anahtar="x" * 32)
         self.assertLess(len(json.dumps(veri, ensure_ascii=False).encode()), 4096)
 
 
@@ -298,6 +299,65 @@ class Haber(Temel):
         self.assertEqual(w.imzala(b"sample", d, 0xA6E3C57DD01ABE90086538398355DD4C3B17AA873382B0F24D6129493D8AAD60).hex().upper(),
                          "EFD48B2AACB6A8FD1140DD9CD45E81D69D2C877B56AAF991C34D0EA84EAF3716"
                          "F7CB1C942D657C41D436C7A1B6E29F65F3E900DBB9AFF4064DC4AB2F843ACDA8")
+
+
+class OrtakSalon(Temel):
+    def salon(self, k, bilinen=""):
+        self.an += 1                       # liste saniyede bir yenilenir
+        return s.salon(k, bilinen)
+
+    def test_bekleyen_ve_calisan_sayilir_ayrilan_cikar(self):
+        a, b, c = self.otur(A), self.otur(B), self.otur(C, okul="Ege Üniversitesi")
+        self.assertEqual((a["durum"], c["durum"]), ("masada", "bekliyor"))
+        g = self.salon(c)
+        self.assertEqual((g["salon"]["kisi"], len(g["salon"]["yerler"])), (3, 2))
+        self.assertNotIn(c["yer"], [y[0] for y in g["salon"]["yerler"]])
+        s.kalk(a)
+        s.kalk(b)
+        self.assertEqual(self.salon(c)["salon"], {"iz": mock.ANY, "kisi": 1, "yerler": []})
+
+    def test_sessizce_giden_bekleyen_cikar(self):
+        self.otur(A)
+        c = self.otur(C, okul="Ege Üniversitesi")
+        self.an += s.BEKLEYEN_ZAMAN_ASIMI
+        c["gorulme"] = self.an
+        self.assertEqual(self.salon(c)["salon"]["kisi"], 1)
+
+    def test_yalnizca_karakter_gider(self):
+        a = self.otur(A, hedef="Gizli hedef")
+        c = self.otur(C, okul="Ege Üniversitesi")
+        g = self.salon(c)
+        (yer, sifat, hayvan), = g["salon"]["yerler"]
+        self.assertEqual(f"{s.SIFATLAR[sifat]} {s.HAYVANLAR[hayvan]}", a["rumuz"])
+        self.assertNotIn(yer, (a["id"], a["anahtar"], a["kod"]))
+        self.assertEqual(set(g), {"yerim", "salon"})
+
+    def test_degismeyince_yeniden_gonderilmez(self):
+        a, c = self.otur(A), self.otur(C, okul="Ege Üniversitesi")
+        iz = self.salon(c)["salon"]["iz"]
+        self.assertNotIn("salon", self.salon(c, iz))
+        s.kalk(a)
+        self.assertIn("salon", self.salon(c, iz))
+
+    def test_deneme_okulu_ayri(self):
+        self.otur(A, okul="yayin kontrol")
+        c = self.otur(C)
+        self.assertEqual(self.salon(c)["salon"]["kisi"], 1)
+
+    def test_kalabalikta_liste_sinirli_sayi_tam(self):
+        for i in range(60):
+            self.otur(f"{i:032x}", okul=f"Deneme Okulu {i}")
+        c = self.otur(C)
+        g = self.salon(c)["salon"]
+        self.assertEqual((g["kisi"], len(g["yerler"])), (61, s.SALON_YERI - 1))
+
+    def test_her_rumuzun_cizimi_var(self):
+        sayfa = s.SAYFA.read_text(encoding="utf-8")
+        self.assertEqual((len(s.SIFATLAR), len(s.HAYVANLAR)), (12, 12))
+        for i, ad in enumerate(s.HAYVANLAR):
+            self.assertIn(f'<g id="h{i}" data-ad="{ad}">', sayfa)
+        for ad in [f"g{i}" for i in range(5)] + ["u6", "u7", "u8", "u9", "u10", "u11", "e4", "e5"]:
+            self.assertIn(f'<g id="{ad}">', sayfa)
 
 
 class MasaSaati(Temel):

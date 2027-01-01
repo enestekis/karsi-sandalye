@@ -62,6 +62,7 @@ EN_COK_BAGLANTI = 200
 EN_UZUN_ISTEK = 30          # saniye; damla damla gönderilen istek kesilir
 ENGEL_SURESI = 900          # engellenen kişi yeni sekmeyle dönmesin diye
 EN_COK_KISI = 5000
+SALON_YERI = 42             # ortak salonda çizilen masa sayısı; kalabalıkta kişi sayısı yine tam yazılır
 MESAJ_ARASI = 0.7           # saniye
 SINYALLER = {"devam", "zor", "az", "bitti"}
 OYLAR = {"mola", "tur", "tanis"}
@@ -75,7 +76,7 @@ CIKARTMALAR = {"selam", "kahve", "kitap", "beyin", "dayan", "uyku", "helal", "ba
 SIFATLAR = ["Uykusuz", "Sakin", "Dalgın", "İnatçı", "Meraklı", "Kahveli", "Sessiz",
             "Azimli", "Gözlüklü", "Telaşsız", "Düşünceli", "Gececi"]
 HAYVANLAR = ["Baykuş", "Kirpi", "Tilki", "Kaplumbağa", "Karga", "Sincap", "Vaşak",
-             "Leylek", "Su Samuru", "Porsuk", "Kedi", "Martı"]
+             "Leylek", "Su Samuru", "Porsuk", "Kedi", "Martı"]      # çizimleri index.html'de bu sırayla durur
 
 kilit = threading.RLock()
 kisiler = {}   # anahtar -> kişi
@@ -334,7 +335,7 @@ def rumuz_uret(haric=None):
 def kalk(k):
     if k["masa"]:
         kapat(k["masa"], "ayrildi")
-    for alan in ("okul", "okul_key", "ders", "ders_key", "hedef", "dakika", "tarz", "baska", "rumuz", "son_mesaj", "haber"):
+    for alan in ("okul", "okul_key", "ders", "ders_key", "hedef", "dakika", "tarz", "baska", "rumuz", "son_mesaj", "haber", "yer"):
         k.pop(alan, None)
     k.update(durum="disarida", masa=None)
 
@@ -451,7 +452,7 @@ def otur(veri, k, iz=b"", ag=b""):
     k["engelli"] |= engeller
     k.update(ag=ag, okul=okul, okul_key=sade(okul), ders=ders, ders_key=sade(ders),
              hedef=hedef, dakika=veri["dakika"], tarz=veri["tarz"], baska=veri.get("baska") is True,
-             rumuz=rumuz_uret(), durum="bekliyor", bekleme=time.time(), gorulme=time.time())
+             rumuz=rumuz_uret(), yer=secrets.token_hex(3), durum="bekliyor", bekleme=time.time(), gorulme=time.time())
     kisi_adimi(k, "oturan")
     if k["kod"] in haberler:              # bildirim isteği son oturulan okulu izlesin
         haberler[k["kod"]].update(okul_key=k["okul_key"], baska=k["baska"], engelli=k["engelli"])
@@ -690,6 +691,34 @@ def takvim():
         "SUMMARY:Karşı Sandalye: masaya otur", "DESCRIPTION:Masaya otur: " + webpush.SITE, "URL:" + webpush.SITE,
         "BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:Masaya oturma saati yaklaşıyor", "TRIGGER:-PT10M", "END:VALARM",
         "END:VEVENT", "END:VCALENDAR", ""]).encode()
+
+
+salon_bellegi = {}              # deneme mi -> an, ilk yerler, bütün yerlerin adları
+
+
+def karakter(k):
+    """Rumuzun çizimi: yerin rastgele adı, sıfatın ve hayvanın sırası."""
+    sifat, hayvan = k["rumuz"].split(" ", 1)
+    return [k["yer"], SIFATLAR.index(sifat), HAYVANLAR.index(hayvan)]
+
+
+def salon(k, bilinen):
+    """Ortak salon: o an bekleyen ya da eşleşmiş çalışan herkesin yalnızca karakteri.
+
+    Okul, ders, hedef ve yazılan hiçbir şey gitmez; yerin adı her oturuşta yeniden üretilir.
+    """
+    deneme = deneme_mi(k["okul_key"])
+    an, ilk, adlar = salon_bellegi.get(deneme, (0, None, None))
+    if not 0 <= time.time() - an < 1:       # herkes için saniyede bir kez sayılır
+        hepsi = [x for x in kisiler.values() if deneme_mi(x.get("okul_key", "")) == deneme
+                 and (x["durum"] == "bekliyor" and aktif_mi(x)
+                      or x["durum"] == "masada" and x["masa"]["evre"] in ("calisma", "mola"))]
+        ilk, adlar = [karakter(x) for x in hepsi[:SALON_YERI]], {x["yer"] for x in hepsi}
+        salon_bellegi[deneme] = time.time(), ilk, adlar
+    yerler = [y for y in ilk if y[0] != k["yer"]][:SALON_YERI - 1]
+    kisi = len(adlar) + (k["yer"] not in adlar)
+    iz = hashlib.blake2b(json.dumps([kisi, yerler]).encode(), digest_size=4).hexdigest()
+    return {"yerim": karakter(k)} | ({} if iz == bilinen else {"salon": {"iz": iz, "kisi": kisi, "yerler": yerler}})
 
 
 def gorunum(k):
@@ -940,16 +969,19 @@ class Isleyici(BaseHTTPRequestHandler):
             # Anahtar tahmin etmeyi yavaşlat
             return (401, {"hata": "Masan kapandı ve bilgilerin silindi. Yeniden oturabilirsin."}) \
                 if izin(kovalar, ("tahmin", ip), 5, 60) else cok_hizli
+        # Uygulama ve eski sayfa salonu istemez, onlara gönderilmez
+        salonlu = lambda g, k: g | (salon(k, veri["salon"]) if g["durum"] == "bekliyor" and isinstance(veri.get("salon"), str) else {})
         if self.path == "/api/otur":
             # Yeni kayıt adres başına, masa değiştirme kişi başına sınırlı
             if not (izin(kisi_kovalari, ("otur", k["id"]), 1 / 15, 6) if k else izin(yeni_kovalari, ip, .5, 300)):
                 return cok_hizli
-            return 200, otur(veri, k, self.ozet(ip.hex() + self.headers.get("User-Agent", "")), self.ozet(ip.hex()))
+            g = otur(veri, k, self.ozet(ip.hex() + self.headers.get("User-Agent", "")), self.ozet(ip.hex()))
+            return 200, salonlu(g, kisiler[g["anahtar"]])
         # Tek adres bildirim listesini doldurup başkalarının yerini kapmasın
         if self.path == "/api/haber" and veri.get("adres") is not None and not izin(haber_kovalari, ip, 1 / 20, 30):
             return cok_hizli
         ek = EYLEMLER[self.path](veri, k)
-        return 200, gorunum(k) | (ek or {})
+        return 200, salonlu(gorunum(k), k) | (ek or {})
 
     def log_message(self, *a):
         pass
