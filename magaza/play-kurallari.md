@@ -9,7 +9,7 @@ Kaynak: [Geliştirici Programı Politikaları](https://play.google/developer-con
 | [Hedef sürüm](https://support.google.com/googleplay/android-developer/answer/11926878) | Android 16 (API 36) | API 36 |
 | [16 KB bellek sayfası](https://developer.android.com/guide/practices/page-sizes) | 64 bit kütüphaneler uyumlu olmalı | Paketteki arm64 kütüphanelerin hepsi uyumlu |
 | [Kullanıcı içeriği](https://support.google.com/googleplay/android-developer/answer/9876937) | Önce kuralları kabul, uygulama içinde şikâyet ve engel, denetim | Kabul ekranı, "Şikâyet et ya da engelle", süzgeç, şikâyet bildirimi |
-| [Tam zamanlı alarm](https://support.google.com/googleplay/android-developer/answer/16558241) | `USE_EXACT_ALARM` yalnızca saat ve takvim uygulamalarına | Kullanıcının izin verdiği `SCHEDULE_EXACT_ALARM` kullanılıyor |
+| [Tam zamanlı alarm](https://support.google.com/googleplay/android-developer/answer/16558241) | `USE_EXACT_ALARM` yalnızca saat ve takvim uygulamalarına | Kullanıcının izin verdiği `SCHEDULE_EXACT_ALARM` kullanılıyor; ayar açılmadan önce nedeni ekranda yazıyor, izin verilmese de uygulama çalışıyor |
 | [Kullanıcı verisi](https://support.google.com/googleplay/android-developer/answer/10144311) | Gizlilik sayfası uygulamada ve mağazada, şifreli aktarım | Var, HTTPS |
 | [Hesap silme](https://support.google.com/googleplay/android-developer/answer/13327111) | Hesap açılıyorsa silinebilmeli | Hesap yok; telefondaki bilgiler uygulamadan silinebiliyor |
 

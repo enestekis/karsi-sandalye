@@ -47,6 +47,9 @@ class Masa extends ChangeNotifier {
 
   /// Telefon bildirimi geciktirebilir; ekranda düzeltme düğmesi çıkar (yalnızca Android).
   bool bildirimGecikir = false;
+
+  /// "Şimdi değil" denince izin notu küçülür. Telefona kaydedilmez, uygulama yeniden açılınca bir kez daha sorulur.
+  bool izinNotuKapali = false;
   String? formHatasi;
   DateTime? bitis, tekBitis;
 
@@ -230,6 +233,11 @@ class Masa extends ChangeNotifier {
       mesgul = false;
       if (!_bitti) notifyListeners();
     }
+  }
+
+  void izinNotunuKapat() {
+    izinNotuKapali = true;
+    notifyListeners();
   }
 
   void baskaOkullaraBak() {

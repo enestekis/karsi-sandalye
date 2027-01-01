@@ -79,18 +79,18 @@ class _AnaEkranState extends State<AnaEkran> with WidgetsBindingObserver {
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 10, 20, 6),
-              child: Row(
-                children: [
-                  Text('Karşı Sandalye', style: baslikYazisi.copyWith(color: Renk.kagit, fontSize: 21)),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      masa.g['rumuz'] == null ? '' : 'Rumuzun ${masa.g['rumuz']}',
-                      textAlign: TextAlign.end,
-                      style: const TextStyle(color: Renk.kagit),
-                    ),
-                  ),
-                ],
+              child: SizedBox(
+                width: double.infinity,
+                // Büyük yazıda ikisi yan yana sığmazsa rumuz alta iner
+                child: Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 12,
+                  children: [
+                    Text('Karşı Sandalye', style: baslikYazisi.copyWith(color: Renk.kagit, fontSize: 21)),
+                    if (masa.g['rumuz'] != null) Text('Rumuzun ${masa.g['rumuz']}', style: const TextStyle(color: Renk.kagit)),
+                  ],
+                ),
               ),
             ),
             if (masa.baglantiYok && !masa.disarida)
@@ -107,6 +107,7 @@ class _AnaEkranState extends State<AnaEkran> with WidgetsBindingObserver {
                 padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
                 child: Column(
                   children: [
+                    if (masa.bildirimGecikir && !masa.izinNotuKapali && (masa.canli || masa.bekliyor)) BildirimIzni(masa),
                     MasaCercevesi(
                       karsiDolu: masa.canli,
                       benDolu: !masa.disarida,
@@ -119,8 +120,8 @@ class _AnaEkranState extends State<AnaEkran> with WidgetsBindingObserver {
                           : Son(masa),
                     ),
                     const SizedBox(height: 8),
-                    if (masa.bildirimGecikir && (masa.canli || masa.bekliyor))
-                      TextButton(onPressed: masa.cihaz.tamZamanliIste, child: const Text('Bildirim gecikebilir. Tam zamanında gelsin')),
+                    if (masa.bildirimGecikir && masa.izinNotuKapali && (masa.canli || masa.bekliyor))
+                      TextButton(onPressed: masa.cihaz.tamZamanliIste, child: const Text('Süre bildirimi tam zamanında gelsin')),
                     if (masa.canli) ...[
                       TextButton(onPressed: () => masa.eylem('ayril'), child: const Text('Masadan kalk')),
                       TextButton(onPressed: () => rahatsizOldum(context, masa), child: const Text('Şikâyet et ya da engelle')),
@@ -143,6 +144,61 @@ class _AnaEkranState extends State<AnaEkran> with WidgetsBindingObserver {
       ),
     ),
   );
+}
+
+/// Android 14 ve sonrası ayrı bir izin ister; ayarı açmadan önce neden gerektiği söylenir.
+class BildirimIzni extends StatelessWidget {
+  const BildirimIzni(this.masa, {super.key});
+  final Masa masa;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 12),
+    child: Kagit(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('Süre bitince haberin geç gelebilir', style: baslikYazisi.copyWith(fontSize: 19)),
+          const SizedBox(height: 4),
+          const Text('Telefonun pil harcamamak için bildirimi geciktirebilir. Açılan sayfada izin verirsen süre bittiği anda gelir.'),
+          const SizedBox(height: 10),
+          FilledButton(onPressed: masa.cihaz.tamZamanliIste, child: const Text('Ayarı aç')),
+          TextButton(
+            style: TextButton.styleFrom(foregroundColor: Renk.murekkep),
+            onPressed: masa.izinNotunuKapat,
+            child: const Text('Şimdi değil'),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+/// Eşit genişlikte iki düğme. Büyük yazıda bir kelime sığmayacaksa alt alta dizilir, kelime ortadan bölünmez.
+class IkiliDugme extends StatelessWidget {
+  const IkiliDugme({super.key, required this.yazilar, required this.dugmeler});
+  final List<String> yazilar;
+  final List<Widget> dugmeler;
+  static const _ara = 10.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final bicim = Theme.of(context).outlinedButtonTheme.style!;
+    final pay = bicim.padding!.resolve(const {})!.horizontal;
+    final yaziBicimi = bicim.textStyle!.resolve(const {});
+    final olcek = MediaQuery.textScalerOf(context);
+    final enUzun = yazilar.map((y) {
+      final t = TextPainter(text: TextSpan(text: y, style: yaziBicimi), textDirection: TextDirection.ltr, textScaler: olcek)..layout();
+      final en = t.minIntrinsicWidth; // en uzun kelimenin genişliği
+      t.dispose();
+      return en;
+    }).reduce(max);
+    return LayoutBuilder(
+      builder: (context, sinir) => (sinir.maxWidth - _ara) / 2 >= enUzun.ceil() + pay
+          ? Row(spacing: _ara, children: [for (final d in dugmeler) Expanded(child: d)])
+          : Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: _ara, children: dugmeler),
+    );
+  }
 }
 
 /// Şikâyet ya da yalnızca engel; ikisi de masadan kaldırır.
@@ -617,25 +673,26 @@ class Oturum extends StatelessWidget {
     final hedefim = g['hedef'] as String? ?? '', oy = masa.oy;
     Widget isaret(String ad) {
       final secili = g['benim_sinyal'] == ad;
-      return Expanded(
-        child: Semantics(
-          selected: secili,
-          child: OutlinedButton(
-            style: secili ? OutlinedButton.styleFrom(backgroundColor: Renk.murekkep, foregroundColor: Colors.white) : null,
-            onPressed: () => masa.eylem('sinyal', {'ad': ad}),
-            child: Text(sinyaller[ad]!.$1, textAlign: TextAlign.center),
-          ),
+      return Semantics(
+        selected: secili,
+        child: OutlinedButton(
+          style: secili ? OutlinedButton.styleFrom(backgroundColor: Renk.murekkep, foregroundColor: Colors.white) : null,
+          onPressed: () => masa.eylem('sinyal', {'ad': ad}),
+          child: Text(sinyaller[ad]!.$1, textAlign: TextAlign.center),
         ),
       );
     }
+
+    // İki satır aynı ölçüye bakar; biri yan yana, öbürü alt alta kalmaz
+    final yazilar = [for (final s in sinyaller.values) s.$1];
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 10,
       children: [
         Text(hedefim.isEmpty ? '${g['ders']} çalışıyorsun. Karşındakine bir işaret bırakabilirsin.' : 'Hedefin: $hedefim'),
-        Row(spacing: 10, children: [isaret('devam'), isaret('zor')]),
-        Row(spacing: 10, children: [isaret('az'), isaret('bitti')]),
+        IkiliDugme(yazilar: yazilar, dugmeler: [isaret('devam'), isaret('zor')]),
+        IkiliDugme(yazilar: yazilar, dugmeler: [isaret('az'), isaret('bitti')]),
         FilledButton(
           onPressed: () => masa.eylem('oy', {'ad': 'mola'}),
           child: Text(

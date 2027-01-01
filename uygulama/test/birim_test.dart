@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:karsi_sandalye/main.dart';
 import 'package:karsi_sandalye/masa.dart';
@@ -68,6 +69,33 @@ void main() {
     m.oneGeldi(true);
     await Future<void>.delayed(Duration.zero);
     expect((m.bildirimGecikir, cihaz.kurulan), (false, 2));
+    m.dispose();
+  });
+
+  testWidgets('bildirim gecikecekse nedeni söylenir, kapatılınca küçülür, izin verilince kalkar', (t) async {
+    SharedPreferences.setMockInitialValues({'kurallar': true});
+    final cihaz = SahteCihaz()..tamZamanli = false;
+    final s = SahteSunucu();
+    final m = Masa(s, cihaz, await SharedPreferences.getInstance())..basla();
+    await t.pumpWidget(Uygulama(m));
+    await t.pump();
+    expect(find.text('Ayarı aç'), findsNothing, reason: 'masaya oturmadan sorulmaz');
+    s.yanit = {'durum': 'bekliyor', 'okul': 'A', 'ders': 'B', 'hedef': '', 'sure': 25, 'tarz': 'sohbet', 'baska': false};
+    await m.otur();
+    await t.pump();
+    expect(find.text('Ayarı aç'), findsOneWidget);
+    await t.tap(find.text('Şimdi değil'));
+    await t.pump();
+    expect(find.text('Ayarı aç'), findsNothing);
+    await t.ensureVisible(find.text('Süre bildirimi tam zamanında gelsin'));
+    await t.pump();
+    await t.tap(find.text('Süre bildirimi tam zamanında gelsin'));
+    expect(cihaz.tamZamanli, isTrue);
+    m.oneGeldi(true);
+    await t.pump();
+    await t.pump();
+    expect(find.text('Süre bildirimi tam zamanında gelsin'), findsNothing);
+    await t.pumpWidget(const SizedBox());
     m.dispose();
   });
 

@@ -29,7 +29,7 @@ Hepsini almak için: `git clone -b iphone-uygulamasi https://github.com/enesteki
 
 | | Durum |
 |---|---|
-| Android | Derlendi; Android sanal telefonda siteyle eşleşme, bildirim denendi. Şikâyet penceresi ve kalıcı engel sonradan eklendi, otomatik testlerden geçti. Gerçek telefonda açılmadı. |
+| Android | Derlendi; Android sanal telefonda siteyle eşleşme, bildirim denendi. Şikâyet penceresi ve kalıcı engel sonradan eklendi, otomatik testlerden geçti. Gerçek telefonda açılmadı. `test/buyuk_yazi_test.dart` bütün ekranları üç genişlikte ve dört yazı boyunda dener. |
 | iPhone | **Henüz bir Mac'te derlenmedi, gerçek iPhone'da açılmadı.** İlk iş bu. |
 
 # iPhone
@@ -84,7 +84,7 @@ flutter run --release
 
 Yukarıdaki `Yayin Kontrol abc` notu burada da geçerli.
 
-Android 14 ve sonrasında bildirimin tam zamanında gelmesi için kullanıcının ayrı bir izin vermesi gerekir. İzin yoksa masada "Bildirim gecikebilir. Tam zamanında gelsin" düğmesi çıkar ve ilgili ayarı açar. Samsung ve Xiaomi gibi telefonlarda pil tasarrufu açıkken bildirimi ayrıca dene.
+Android 14 ve sonrasında bildirimin tam zamanında gelmesi için kullanıcının ayrı bir izin vermesi gerekir. İzin yoksa Android 25 dakikalık sürenin bildirimini 19 dakikaya kadar geciktirebilir (sanal telefonda ölçüldü). Bu yüzden masaya oturunca en üstte nedenini söyleyen bir not ve "Ayarı aç" düğmesi çıkar. "Şimdi değil" denirse altta küçük bir düğme kalır. Samsung ve Xiaomi gibi telefonlarda pil tasarrufu açıkken bildirimi ayrıca dene.
 
 ## 2. Mağaza imzası
 
@@ -139,7 +139,7 @@ flutter build appbundle
 flutter test test/birim_test.dart
 ```
 
-Uçtan uca test için sitenin deposunda `python sunucu.py --port 8141 --hiz 4` açıkken:
+Uçtan uca test için sitenin deposunda `python sunucu.py --port 8141 --hiz 4` açıkken (Windows'ta önce `PYTHONIOENCODING=utf-8` ayarla, yoksa şikâyet adımı hata verir):
 
 ```
 flutter test test/ucdan_uca_test.dart --dart-define=SUNUCU=http://127.0.0.1:8141
