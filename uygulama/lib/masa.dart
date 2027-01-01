@@ -53,6 +53,9 @@ class Masa extends ChangeNotifier {
   /// Artınca buluşma penceresi kendiliğinden açılır.
   final pencereAc = ValueNotifier(0);
 
+  /// Artınca tam zamanlı bildirim izninin nedenini anlatan pencere açılır.
+  final zamanIzniAc = ValueNotifier(0);
+
   /// Şikâyet penceresi açıkken buluşma penceresi üstüne açılmasın.
   bool sikayetAcik = false;
 
@@ -82,7 +85,7 @@ class Masa extends ChangeNotifier {
   /// Kural onayını geri çeker ve telefonda tutulan her şeyi siler. Uygulama ilk açılışa döner.
   Future<void> bilgileriSil() async {
     tekAyarla(null);
-    for (final k in ['kurallar', 'anahtar', 'cihaz', 'engeller', 'gunluk-kod', 'tek']) {
+    for (final k in ['kurallar', 'anahtar', 'cihaz', 'engeller', 'gunluk-kod', 'tek', 'zaman-izni']) {
       await depo.remove(k);
     }
     if (_bitti) return;
@@ -111,6 +114,7 @@ class Masa extends ChangeNotifier {
     _bitti = true;
     _saat?.cancel();
     pencereAc.dispose();
+    zamanIzniAc.dispose();
     super.dispose();
   }
 
@@ -221,7 +225,7 @@ class Masa extends ChangeNotifier {
         'cihaz': kaliciKod(depo),
         'engeller': _engeller,
       });
-      unawaited(cihaz.bildirimIzniIste());
+      unawaited(_izinleriIste());
     } on SunucuHatasi catch (h) {
       if (_bitti) return;
       _isle({'durum': 'disarida'});
@@ -230,6 +234,16 @@ class Masa extends ChangeNotifier {
       mesgul = false;
       if (!_bitti) notifyListeners();
     }
+  }
+
+  /// Bildirim izni verildiyse ama Android tam zamanında göstermeye izin vermiyorsa nedenini bir kez anlatır.
+  /// Geciken bildirim 10 dakikalık molayı tümüyle kaçırtabilir. Reddedene yalnızca ekrandaki düğme kalır.
+  Future<void> _izinleriIste() async {
+    if (!await cihaz.bildirimIzniIste() || _bitti) return;
+    await _zamanIzniBak();
+    if (_bitti || !bildirimGecikir || !(bekliyor || canli) || (depo.getBool('zaman-izni') ?? false)) return;
+    unawaited(depo.setBool('zaman-izni', true));
+    zamanIzniAc.value++;
   }
 
   void baskaOkullaraBak() {

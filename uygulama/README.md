@@ -84,7 +84,7 @@ flutter run --release
 
 Yukarıdaki `Yayin Kontrol abc` notu burada da geçerli.
 
-Android 14 ve sonrasında bildirimin tam zamanında gelmesi için kullanıcının ayrı bir izin vermesi gerekir. İzin yoksa masada "Bildirim gecikebilir. Tam zamanında gelsin" düğmesi çıkar ve ilgili ayarı açar. Samsung ve Xiaomi gibi telefonlarda pil tasarrufu açıkken bildirimi ayrıca dene.
+Android 14 ve sonrasında bildirimin tam zamanında gelmesi için kullanıcının ayrı bir izin vermesi gerekir. İzin yoksa masaya ilk oturuşta nedeni anlatılır ve ilgili ayar açılır. "Şimdi değil" diyene bir daha sorulmaz; masanın altında "Bildirim gecikebilir. Tam zamanında gelsin" düğmesi kalır. İzin verilmezse bildirim, çalışma süresinin dörtte üçü kadar gecikebiliyor ve molayı kaçırtabiliyor. Samsung ve Xiaomi gibi telefonlarda pil tasarrufu açıkken bildirimi ayrıca dene.
 
 ## 2. Mağaza imzası
 

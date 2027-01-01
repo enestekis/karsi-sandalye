@@ -30,6 +30,7 @@ class _AnaEkranState extends State<AnaEkran> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     masa.pencereAc.addListener(_pencere);
+    masa.zamanIzniAc.addListener(_zamanIzni);
     masa.addListener(_degisti);
   }
 
@@ -37,6 +38,7 @@ class _AnaEkranState extends State<AnaEkran> with WidgetsBindingObserver {
   void dispose() {
     masa.removeListener(_degisti);
     masa.pencereAc.removeListener(_pencere);
+    masa.zamanIzniAc.removeListener(_zamanIzni);
     WidgetsBinding.instance.removeObserver(this);
     _kaydir.dispose();
     super.dispose();
@@ -68,6 +70,30 @@ class _AnaEkranState extends State<AnaEkran> with WidgetsBindingObserver {
       builder: (_) => BulusmaPenceresi(masa),
     );
     _pencereAcik = false;
+  }
+
+  Future<void> _zamanIzni() async {
+    if (_pencereAcik || masa.sikayetAcik || !mounted) return;
+    final izin = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        scrollable: true,
+        title: const Text('Mola bildirimi zamanında gelsin'),
+        content: const Text(
+          'Telefonun kilitliyken süre bitince haber vereceğiz. Android bu izin olmadan bildirimi geciktirebilir ve molayı kaçırabilirsin.\n\n'
+          'Açılan ayarda Karşı Sandalye\'ye izin ver, sonra geri dön.',
+        ),
+        actions: [
+          TextButton(
+            style: TextButton.styleFrom(foregroundColor: Renk.murekkep),
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Şimdi değil'),
+          ),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Ayarı aç')),
+        ],
+      ),
+    );
+    if (izin == true) await masa.cihaz.tamZamanliIste();
   }
 
   @override
@@ -608,34 +634,40 @@ class Oturum extends StatelessWidget {
             ],
           ),
         ),
-        SizedBox(width: double.infinity, child: Kagit(child: mola ? MolaAlani(masa) : _calisma(g))),
+        SizedBox(width: double.infinity, child: Kagit(child: mola ? MolaAlani(masa) : _calisma(context, g))),
       ],
     );
   }
 
-  Widget _calisma(Map<String, dynamic> g) {
+  Widget _calisma(BuildContext context, Map<String, dynamic> g) {
     final hedefim = g['hedef'] as String? ?? '', oy = masa.oy;
     Widget isaret(String ad) {
       final secili = g['benim_sinyal'] == ad;
-      return Expanded(
-        child: Semantics(
-          selected: secili,
-          child: OutlinedButton(
-            style: secili ? OutlinedButton.styleFrom(backgroundColor: Renk.murekkep, foregroundColor: Colors.white) : null,
-            onPressed: () => masa.eylem('sinyal', {'ad': ad}),
-            child: Text(sinyaller[ad]!.$1, textAlign: TextAlign.center),
-          ),
+      return Semantics(
+        selected: secili,
+        child: OutlinedButton(
+          style: secili ? OutlinedButton.styleFrom(backgroundColor: Renk.murekkep, foregroundColor: Colors.white) : null,
+          onPressed: () => masa.eylem('sinyal', {'ad': ad}),
+          child: Text(sinyaller[ad]!.$1, textAlign: TextAlign.center),
         ),
       );
     }
+
+    // Telefonda yazı büyütülmüşse yan yana iki düğmeye sözcük sığmaz: alt alta diz
+    final altAlta = MediaQuery.textScalerOf(context).scale(10) > 11.5;
+    List<Widget> satir(String a, String b) => altAlta
+        ? [isaret(a), isaret(b)]
+        : [
+            Row(spacing: 10, children: [Expanded(child: isaret(a)), Expanded(child: isaret(b))]),
+          ];
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 10,
       children: [
         Text(hedefim.isEmpty ? '${g['ders']} çalışıyorsun. Karşındakine bir işaret bırakabilirsin.' : 'Hedefin: $hedefim'),
-        Row(spacing: 10, children: [isaret('devam'), isaret('zor')]),
-        Row(spacing: 10, children: [isaret('az'), isaret('bitti')]),
+        ...satir('devam', 'zor'),
+        ...satir('az', 'bitti'),
         FilledButton(
           onPressed: () => masa.eylem('oy', {'ad': 'mola'}),
           child: Text(

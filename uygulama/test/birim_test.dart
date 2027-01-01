@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:karsi_sandalye/main.dart';
 import 'package:karsi_sandalye/masa.dart';
@@ -68,6 +70,83 @@ void main() {
     m.oneGeldi(true);
     await Future<void>.delayed(Duration.zero);
     expect((m.bildirimGecikir, cihaz.kurulan), (false, 2));
+    m.dispose();
+  });
+
+  final bekliyor = {'anahtar': 'x', 'durum': 'bekliyor', 'okul': 'A', 'ders': 'B', 'hedef': '', 'sure': 25, 'tarz': 'sohbet', 'baska': false};
+
+  test('tam zamanlı izin yalnızca gerekince ve bir kez sorulur', () async {
+    Future<int> sorulan({bool tam = false, bool bildirim = true, Map<String, Object> depo = const {}}) async {
+      SharedPreferences.setMockInitialValues(depo);
+      final m = Masa(
+        SahteSunucu()..yanit = bekliyor,
+        SahteCihaz()
+          ..tamZamanli = tam
+          ..bildirimIzni = bildirim,
+        await SharedPreferences.getInstance(),
+      );
+      for (var i = 0; i < 2; i++) {
+        await m.otur();
+        await Future<void>.delayed(Duration.zero);
+      }
+      final n = m.zamanIzniAc.value;
+      m.dispose();
+      return n;
+    }
+
+    expect(await sorulan(), 1);
+    expect(await sorulan(tam: true), 0, reason: 'izin zaten var');
+    expect(await sorulan(bildirim: false), 0, reason: 'bildirim hiç gösterilmeyecek');
+    expect(await sorulan(depo: {'zaman-izni': true}), 0, reason: 'daha önce soruldu');
+  });
+
+  testWidgets('izin penceresi nedeni anlatır; ayar yalnızca istenirse açılır', (t) async {
+    for (final (dugme, acildi) in [('Şimdi değil', false), ('Ayarı aç', true)]) {
+      SharedPreferences.setMockInitialValues({'kurallar': true});
+      final cihaz = SahteCihaz()..tamZamanli = false;
+      final m = Masa(SahteSunucu()..yanit = bekliyor, cihaz, await SharedPreferences.getInstance());
+      await t.pumpWidget(Uygulama(m, key: UniqueKey()));
+      await m.otur();
+      await t.pump();
+      await t.pump(const Duration(seconds: 1));
+      expect(find.textContaining('molayı kaçırabilirsin'), findsOneWidget);
+      await t.tap(find.text(dugme));
+      await t.pump();
+      await t.pump(const Duration(seconds: 1));
+      expect(find.textContaining('molayı kaçırabilirsin'), findsNothing);
+      expect(cihaz.tamZamanli, acildi);
+      await t.pumpWidget(const SizedBox());
+      m.dispose();
+    }
+  });
+
+  testWidgets('yazı büyükken işaret düğmeleri alt alta dizilir', (t) async {
+    // Testin kendi yazı tipi çok geniştir; gerçek ölçü için uygulamanınkini yükle
+    for (final (aile, dosya) in [('Atkinson', 'Atkinson-Regular'), ('Atkinson', 'Atkinson-Bold'), ('Zilla', 'ZillaSlab-Bold')]) {
+      await (FontLoader(aile)..addFont(Future.value(ByteData.sublistView(File('assets/$dosya.ttf').readAsBytesSync())))).load();
+    }
+    t.view.physicalSize = const Size(1080, 2400);
+    t.view.devicePixelRatio = 3;
+    addTearDown(t.view.reset);
+    SharedPreferences.setMockInitialValues({'kurallar': true});
+    final m = Masa(
+      SahteSunucu()
+        ..yanit = {
+          ...bekliyor, 'durum': 'masada', 'evre': 'calisma', 'kalan': 1500, 'hiz': 1, 'dakika': 25, 'sohbet': true,
+          'es': {'rumuz': 'Sakin Kedi', 'ders': 'C', 'hedef': ''}, 'oy': <String, dynamic>{}, 'mesajlar': <dynamic>[],
+        },
+      SahteCihaz(),
+      await SharedPreferences.getInstance(),
+    );
+    addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+    for (final (olcek, ayniSatir) in [(1.0, true), (1.5, false)]) {
+      t.platformDispatcher.textScaleFactorTestValue = olcek;
+      await t.pumpWidget(Uygulama(m, key: UniqueKey()));
+      await m.otur();
+      await t.pump(const Duration(seconds: 2));
+      expect(t.getTopLeft(find.text('Odaktayım')).dy == t.getTopLeft(find.text('Zorlanıyorum')).dy, ayniSatir);
+    }
+    await t.pumpWidget(const SizedBox());
     m.dispose();
   });
 

@@ -3,12 +3,12 @@ import 'package:karsi_sandalye/sunucu.dart';
 
 class SahteCihaz implements Cihaz {
   (DateTime, String, String)? bildirim;
-  bool ekranAcik = false, tamZamanli = true;
+  bool ekranAcik = false, tamZamanli = true, bildirimIzni = true;
   int titredi = 0, kurulan = 0;
   @override
   Future<void> hazirla() async {}
   @override
-  Future<void> bildirimIzniIste() async {}
+  Future<bool> bildirimIzniIste() async => bildirimIzni;
   @override
   Future<void> bildirimKur(DateTime an, String baslik, String metin) async {
     kurulan++;

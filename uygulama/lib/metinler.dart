@@ -18,7 +18,7 @@ const gizlilik = [
   'Mesajlar gönderildikten en geç 10 dakika sonra silinir. Masa kapanınca ekrandan hemen kalkar.',
   'Okulun, dersin, hedefin, rumuzun ve ipucun masa kapandıktan en geç 10 dakika sonra silinir.',
   'Biri seni şikâyet ederse o masada yazdıkların incelenmek üzere sunucu kaydına geçer. Başka hiçbir durumda yazdıkların kaydedilmez.',
-  'Telefonunda yalnızca masana dönmeni sağlayan rastgele bir anahtar, kuralları kabul ettiğin bilgisi, beklerken başlattığın sayacın bitiş saati, engellediklerinin kodları ve iki rastgele kod tutulur: biri engellemeyi kalıcı yapar, her gün değişen öbürü aynı ağdaki telefonları ayırt eder. Reklam ve izleme yoktur.',
+  'Telefonunda yalnızca masana dönmeni sağlayan rastgele bir anahtar, kuralları kabul ettiğin ve bildirim iznini sorduğumuz bilgisi, beklerken başlattığın sayacın bitiş saati, engellediklerinin kodları ve iki rastgele kod tutulur: biri engellemeyi kalıcı yapar, her gün değişen öbürü aynı ağdaki telefonları ayırt eder. Reklam ve izleme yoktur.',
   'Her gün kaç kişinin masaya oturduğunu, 1 dakika beklediğini ve eşleştiğini sayıyoruz. Bu sayılarda okul, kişi ya da yazdığın bir şey yer almaz.',
   'Sunucu, Render şirketinin Almanya\'daki altyapısında çalışır. Render, IP adresin gibi bağlantı bilgilerini kendi kurallarına göre işleyebilir.',
 ];

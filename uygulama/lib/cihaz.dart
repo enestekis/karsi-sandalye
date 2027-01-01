@@ -6,7 +6,8 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 /// Telefonun kendi özellikleri. Denemelerde yerine sahtesi konur.
 abstract class Cihaz {
   Future<void> hazirla();
-  Future<void> bildirimIzniIste();
+  /// Bildirim gösterilebiliyorsa doğru döner.
+  Future<bool> bildirimIzniIste();
 
   /// Süre bitince telefon kilitliyken de haber verir. Yalnızca bu telefonda kurulur, sunucuya gitmez.
   Future<void> bildirimKur(DateTime an, String baslik, String metin);
@@ -49,12 +50,14 @@ class GercekCihaz implements Cihaz {
   });
 
   @override
-  Future<void> bildirimIzniIste() => _dene(() async {
-    await _bildirim
-        .resolvePlatformSpecificImplementation<IOSFlutterLocalNotificationsPlugin>()
-        ?.requestPermissions(alert: true, sound: true);
-    await _android?.requestNotificationsPermission();
-  });
+  Future<bool> bildirimIzniIste() async {
+    try {
+      final ios = _bildirim.resolvePlatformSpecificImplementation<IOSFlutterLocalNotificationsPlugin>();
+      return await (ios?.requestPermissions(alert: true, sound: true) ?? _android?.requestNotificationsPermission()) ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
 
   @override
   Future<bool> tamZamanliMi() async {
